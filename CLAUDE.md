@@ -61,7 +61,22 @@ cd build/v0.3-site && py -3 -m http.server 8000      # then http://localhost:800
 - **GLOBAL's keys** (`ui_input.c global_keys`) play no notes (`song.grid` 3):
   - a white key recalls slot 1..16;
   - **OCT+ held is SHIFT**: OCT+ + a white key saves (an empty slot at once, a full one after the key is held 1 s);
-  - black keys 1..4 mute parts 1..4, black 5 (D#4) is PREV, black 7 (G#4) is NEXT, black 6 (MUTATE) is still to come.
+  - OCT+ + a **short** press of a filled slot picks MORPH's target (G.6);
+  - black keys 1..4 mute parts 1..4, black 5 (D#4) is PREV, black 6 (F#4) is MUTATE, black 7 (G#4) is NEXT.
+- **The screen** (`ui_global.c`, G.4, rack style): the 4×4 slots (each scene's machines as coloured squares; now lit,
+  queued blinking amber, MORPH's target half-lit, saved-while-playing dotted), a status line, 16 effect chips (the FX
+  key map: held lit, latched outlined, KNOB 4's dotted; SHIFT + KNOB 4 shows GATE's pattern), the rack's knob panel.
+- **Knobs on GLOBAL:** K1 MORPH, K2 FILTER and K3 THROW (the FX layer's macros, kept like FX LATCH), K4 AMOUNT (the main
+  control of the effect pressed last; SHIFT + K4 with GATE on steps its 16 patterns).
+- **Effects** (`perform.c`, G.5): the default FX map on every screen is R16 R32 REV GLCH | LPF HPF BILD DOWN | TAPE FRZ
+  GATE PUMP | ECHO RVTH RAND CRSH (REPEAT 1/8, OCT UP/DN, FLANGER, PHASER left it; the map can still place them).
+  GLITCH (a move a 1/16 at AMOUNT %), BUILD (HPF to ~1.2 kHz, reverb to full, up to +2 semitones over a bar; let go at
+  the next beat), DOWNLIFTER (an octave down, the LPF closing, over a bar), TRANCE GATE (the scene's 16-bit pattern, 1 ms
+  edges), PUMP (a duck a beat, 0 .. -24 dB), RANDOMISE (each part's cutoff and shape offset a 1/16 through `voice.c
+  perf_rnd`; RES and ENV have no modulation path), the CRUSH key. Each restores what it changed when let go.
+- **G.6:** MORPH glides the parts' four knobs and LEVEL toward the target (another machine swaps at the middle behind a
+  level dip; 0 restores the base exactly); MUTATE nudges CUT RES ENV (PREV undoes it); a scene stores its latched
+  effects (chain row 14) and brings them back.
 - **Scenes** (`firmware/src/scene.c`, included at the end of `project.c`):
   - one bank of 16 for the device, each a FOR4 image (every parameter, machine, preset, steps, automation), with the
     TRANCE GATE pattern in chain row 15;
@@ -72,12 +87,8 @@ cd build/v0.3-site && py -3 -m http.server 8000      # then http://localhost:800
   starts step 1 in time, and CONDITIONS count from the scene's loop 1.
 - **MIDI on channel 16**, before ROUT: a Program Change recalls scene PC mod 16 at once (the Syntakt's PROG CH SEND on 16),
   CC 85 selects a scene as a key does, and CC 86 holds MORPH's amount. Channel 16's notes still route.
-- **To do:**
-  - G.4: the screen (a 4×4 grid, 16 effect chips, the header; the user signs off the look);
-  - G.5: the new effects (GLITCH, BUILD, DOWNLIFTER, TRANCE GATE, PUMP, RANDOMISE, the CRUSH key) and the new default
-    `perf_map`;
-  - G.6: MORPH (knob 1, CC 86), MUTATE, latched effects per scene;
-  - G.7: device PERF.
+- **To do:** G.7, the device PERF (the worst-case recall and the heaviest effect stack: host +453 instructions a sample,
+  ~7.7 % estimated) and listening sign-off of G.5 / G.6. Ask before flashing.
 
 ## Recent patches (newest first; details in `docs/V2_BASELINE.md`)
 

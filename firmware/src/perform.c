@@ -47,6 +47,7 @@
  * PF_M1), then the mutes of the black keys */
 enum { PF_R8, PF_R16, PF_R32, PF_REV, PF_LPF, PF_HPF, PF_TAPE, PF_FRZ, PF_OUP, PF_ODN, PF_FLG, PF_PHS,
        PF_RTHR, PF_ETHR,                      /* 1.5.1: REV THROW, ECHO THROW */
+       PF_GLCH, PF_BILD, PF_DOWN, PF_GATE, PF_PUMP, PF_RAND, PF_CRSH,   /* the scenes plan G.5 (2026-11-21), below */
        PF_M1, PF_N = PF_M1 + NTRK };
 #define PF_NFX PF_M1                          /* the effects a white key can hold */
 #define PF_KEYS 16u                           /* the white keys F3 .. G5 */
@@ -54,7 +55,8 @@ enum { PF_R8, PF_R16, PF_R32, PF_REV, PF_LPF, PF_HPF, PF_TAPE, PF_FRZ, PF_OUP, P
 #define PF_REPEAT 0x7u                                         /* the three REPEAT rates */
 #define PF_Q (PF_REPEAT | PF_BIT(PF_REV))                      /* start on the 1/16 */
 #define PF_HARM (PF_BIT(PF_OUP) | PF_BIT(PF_ODN))
-#define PF_BUF (PF_REPEAT | PF_BIT(PF_REV) | PF_BIT(PF_TAPE) | PF_BIT(PF_FRZ) | PF_HARM)
+#define PF_BUF (PF_REPEAT | PF_BIT(PF_REV) | PF_BIT(PF_TAPE) | PF_BIT(PF_FRZ) | PF_HARM | PF_BIT(PF_GLCH) | PF_BIT(PF_BILD) | \
+                PF_BIT(PF_DOWN))                       /* (GLITCH, BUILD, DOWNLIFTER take the buffer too, G.5) */
 #define PF_MUTE (((1u << NTRK) - 1u) << PF_M1)
 #define PF_MOD (PF_BIT(PF_FLG) | PF_BIT(PF_PHS))   /* FLANGER, PHASER: their own stages after CRUSH */
 #define PB_FRAMES (NTRK * SL_LEN / 2u)        /* stereo frames in sl_buf: 8192, 371 ms at 22.05 kHz */
@@ -67,7 +69,7 @@ enum { PF_R8, PF_R16, PF_R32, PF_REV, PF_LPF, PF_HPF, PF_TAPE, PF_FRZ, PF_OUP, P
 #define HB_FB 269                             /* .. KNOB 4 (0 .. 100) -> the shimmer, Q15: 0 .. 0.82 */
 #define PF_TOP (63 << 8)                      /* filter cutoff index, Q8 (PF_SVF): the LPF's open end */
 #define PF_LOW (14 << 8)                      /* .. the LPF sweep's end, the HPF sweep's (and K1's) top */
-enum { BM_NONE, BM_LOOP, BM_TAPE, BM_FRZ, BM_HARM };
+enum { BM_NONE, BM_LOOP, BM_TAPE, BM_FRZ, BM_HARM, BM_GLCH };
 #define FL_LEN 356u                           /* FLANGER: its line's frames (8.1 ms: FL_MAX + 2) */
 #define FL_MIN 22u                            /* .. the delay's sweep, samples: 0.5 .. 8 ms */
 #define FL_MAX 353u
@@ -77,12 +79,14 @@ enum { BM_NONE, BM_LOOP, BM_TAPE, BM_FRZ, BM_HARM };
 #define THR_SLOPE 64                          /* REV / ECHO THROW: the sends' glide a sample, Q15 (11.6 ms end to end) */
 #define THR_FB 22938                          /* ECHO THROW: the delay's feedback while held at least this, Q15 (0.7) */
 
-/* the white keys' effects by default (1.1.5's ten, then FLANGER and PHASER, 1.5.1's REV THROW and ECHO THROW on D5
- * and E5; PF_N: none) */
-static const uint8_t PF_DEF[PF_KEYS] = {PF_R8, PF_R16, PF_R32, PF_REV, PF_LPF, PF_HPF, PF_TAPE, PF_FRZ, PF_OUP, PF_ODN,
-                                        PF_FLG, PF_PHS, PF_RTHR, PF_ETHR, PF_N, PF_N};
-static volatile uint8_t perf_map[PF_KEYS] = {PF_R8, PF_R16, PF_R32, PF_REV, PF_LPF, PF_HPF, PF_TAPE, PF_FRZ, PF_OUP,
-                                             PF_ODN, PF_FLG, PF_PHS, PF_RTHR, PF_ETHR, PF_N, PF_N};
+/* the white keys' effects by default (the scenes plan G.5, 2026-11-21: GLOBAL's chips, the same on every page's FX
+ * layer): R16 R32 REV GLCH | LPF HPF BILD DOWN | TAPE FRZ GATE PUMP | ECHO RVTH RAND CRSH. REPEAT 1/8, OCT UP / DN,
+ * FLANGER and PHASER left the default map (the map can still place them). A key a user mapped keeps its effect (the
+ * settings store 0 for "the default") */
+static const uint8_t PF_DEF[PF_KEYS] = {PF_R16, PF_R32, PF_REV, PF_GLCH, PF_LPF, PF_HPF, PF_BILD, PF_DOWN, PF_TAPE, PF_FRZ,
+                                        PF_GATE, PF_PUMP, PF_ETHR, PF_RTHR, PF_RAND, PF_CRSH};
+static volatile uint8_t perf_map[PF_KEYS] = {PF_R16, PF_R32, PF_REV, PF_GLCH, PF_LPF, PF_HPF, PF_BILD, PF_DOWN, PF_TAPE,
+                                             PF_FRZ, PF_GATE, PF_PUMP, PF_ETHR, PF_RTHR, PF_RAND, PF_CRSH};
                                       /* main: white key p's effect (PF_N none), from the settings (ui_layer.c) */
 static volatile uint8_t perf_remap;   /* main: perf_map changed (seq.c: a key held takes its new effect) */
 
@@ -101,8 +105,10 @@ static volatile uint32_t perf_act;    /* ISR: .. running (a 1/16 one from its st
 static uint32_t perf_ord[PF_N], perf_seq;   /* press order: the last pressed buffer effect plays */
 /* GLOBAL's KNOB 4, AMOUNT (the scenes plan, section 5): the main control of the effect pressed last of those held or
  * latched, 0..100 %, kept per effect for the session (main loop; G.5 gives each effect its use) */
-#define PF_AMT_DEF 70
-static uint8_t perf_amt[PF_N];
+static uint8_t perf_amt[PF_N];                  /* + 1, 0: the effect's default (PF_AMT0) */
+static const uint8_t PF_AMT0[PF_NFX] = {100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 50,
+                                        50, 100, 100, 100, 50, 50, 70};   /* (GLITCH half the steps, PUMP -12 dB, ECHO 0.7,
+                                                                          * RANDOMISE half way, CRUSH strong) */
 static uint32_t perf_last(void)               /* the active effect: the last pressed of those held or latched, PF_N none */
 {
     uint32_t e, best = PF_N, bo = 0, m = perf_held | perf_latched;
@@ -113,7 +119,7 @@ static uint32_t perf_last(void)               /* the active effect: the last pre
         }
     return best;
 }
-static uint32_t perf_amount(uint32_t e) { return e < PF_NFX ? (perf_amt[e] ? perf_amt[e] - 1u : PF_AMT_DEF) : 0u; }
+static uint32_t perf_amount(uint32_t e) { return e < PF_NFX ? (perf_amt[e] ? perf_amt[e] - 1u : PF_AMT0[e]) : 0u; }
 static void perf_amount_set(uint32_t e, int32_t v) { if (e < PF_NFX) perf_amt[e] = (uint8_t)(clamp(v, 0, 100) + 1); }
 
 /* the ZDF state-variable filter at cutoff index i (30 Hz * 2^(i / 7), 0..63: up to 15.4 kHz), k = 1:
@@ -162,7 +168,25 @@ static struct {
     int32_t fw, pw;                    /* their shares, Q15 */
     uint32_t fwp, fn;                  /* FLANGER: the frame written next; frames written since it started */
     int32_t px[2][PH_ST], py[2][PH_ST], pfb[2];   /* PHASER: each stage's last input and output, L and R; the fed back */
-} pf = {.src = PF_N, .next = PF_N, .lc = PF_TOP, .mg = {32768, 32768, 32768, 32768}};
+    /* G.5 */
+    uint32_t bt, dt;                   /* BUILD / DOWNLIFTER: samples since pressed (BUILD: until the beat after let go) */
+    uint8_t hdyn;                      /* the shifter (BM_HARM): 0 OCT UP / DN, 1 BUILD, 2 DOWNLIFTER */
+    int32_t hs;                        /* .. BUILD / DOWNLIFTER: the shifted share this block, Q15 */
+    uint32_t gj, gP, gbase, glen;      /* GLITCH: the sample in its 1/16, the 1/16's length, the frame it began at, a repeat's */
+    uint8_t gmove;                     /* .. this 1/16's move: 0 none, 1 repeat, 2 reverse, 3 octave down, 4 silence */
+    int32_t ga, pa;                    /* TRANCE GATE, PUMP: how far down now, Q15 (0: open; zeroed state is idle) */
+    int32_t efb;                       /* ECHO THROW: the delay's feedback while held at least this, Q15 (fx.c; 0: THR_FB) */
+    uint8_t rnd;                       /* RANDOMISE: offsets set (voice.c perf_rnd) */
+    int32_t lvl;                       /* the buffer effect's level this block, Q15 (its AMOUNT x KNOB 4 DEPTH) */
+} pf = {.src = PF_N, .next = PF_N, .lc = PF_TOP, .mg = {32768, 32768, 32768, 32768}, .lvl = 32768};
+/* TRANCE GATE's pattern, a bit a 1/16 (bit 0 the bar's first; 1 open): the scene's (scene.c, main) */
+static volatile uint16_t perf_gpat = 0xDB5Du;
+/* its 16 built-in patterns (GLOBAL: SHIFT + KNOB 4 while GATE is on): straight 8ths .. trance chops .. off-beats */
+static const uint16_t GATE_PAT[16] = {0xDB5D, 0x5555, 0x3333, 0x1111, 0xAAAA, 0x4444, 0x7777, 0x6D6D, 0x9249, 0x4949,
+                                      0x56DB, 0xDAB5, 0x0F0F, 0xB515, 0x6666, 0x5999};
+/* PUMP's floor by AMOUNT (every 5 %): 0 .. -24 dB, Q15 */
+static const uint16_t PUMP_FL[21] = {32768, 28540, 24857, 21650, 18856, 16423, 14304, 12458, 10851, 9450, 8231, 7169,
+                                     6244, 5438, 4736, 4125, 3593, 3129, 2726, 2374, 2068};
 
 static int16_t fl_buf[FL_LEN][2];      /* FLANGER's line: L R, at half the level (headroom) */
 
@@ -259,12 +283,21 @@ static void perf_buf_start(uint32_t e)
         pf.tv = 65536;
         pf.dv = 65536u / t + 1u;
         pf.tpos = 0;
-    } else if (e == PF_OUP || e == PF_ODN) {    /* (wr: the frame written next, len: frames written) */
+    } else if (e == PF_OUP || e == PF_ODN || e == PF_BILD || e == PF_DOWN) {   /* (wr: the frame written next, len: frames
+                                                                         * written) */
         pf.mode = BM_HARM;
         pf.len = 0;
         pf.hph = 0;
-        pf.hinc = e == PF_OUP ? 0u - (1u << 21) : 1u << 20;   /* the delay: -1 / +0.5 sample a sample */
+        pf.hdyn = (uint8_t)(e == PF_BILD ? 1u : e == PF_DOWN ? 2u : 0u);
+        pf.hinc = e == PF_OUP ? 0u - (1u << 21) : e == PF_ODN ? 1u << 20 : 0u;   /* the delay: -1 / +0.5 sample a sample;
+                                                                         * BUILD / DOWNLIFTER: from 0, a block at a time */
         pf.hfb = 0;
+    } else if (e == PF_GLCH) {                  /* GLITCH: recording on, the 1/16s from the transport's grid */
+        pf.mode = BM_GLCH;
+        pf.gP = pf.P ? pf.P : beat_samples() >> 2;
+        pf.gj = pf.ph % pf.gP;
+        pf.gmove = 0;
+        pf.gbase = 0;
     } else if (e == PF_FRZ) {
         pf.mode = BM_FRZ;
         pf.gp[0] = 0;
@@ -310,6 +343,23 @@ static void perf_buf_select(uint32_t e)
     pf.next = (uint8_t)e;
 }
 
+/* RANDOMISE: new offsets for every part (on), or none (off). noinline: perf_begin's loops stay as they were */
+static __attribute__((noinline)) void perf_rand(int on)
+{
+    uint32_t k;
+    int32_t a = (int32_t)perf_amount(PF_RAND) * 48 / 100;
+    for (k = 0; k < NTRK; k++) {
+        uint32_t r = on ? rng() : 0u;
+        perf_rnd[k][0] = (int8_t)(on ? (int32_t)((r & 255u) * (uint32_t)(2 * a + 1) >> 8) - a : 0);
+        perf_rnd[k][1] = (int8_t)(on ? (int32_t)(((r >> 8) & 255u) * (uint32_t)(2 * a + 1) >> 8) - a : 0);
+    }
+    pf.rnd = (uint8_t)on;
+    perf_rnd_on = (uint8_t)on;
+}
+
+/* t of the length bar, clamped, as Q15 (32768 = all of it), in 32 bits (1/1024 steps) */
+static uint32_t pf_frac(uint32_t t, uint32_t bar) { return t >= bar ? 32768u : ((t * 1024u) / bar) << 5; }
+
 /* each block, after the keys (seq.c) and before the parts: what runs, the 1/16, the filters, the mutes.
  * Returns 1 when a stage has something to do */
 static __attribute__((noinline)) int perf_begin(uint32_t n)
@@ -340,26 +390,51 @@ static __attribute__((noinline)) int perf_begin(uint32_t n)
         pf.split = song.playing ? bnd : 0u;
         pf.act |= q;
     }
+    {   /* BUILD: while held, a bar from the press; let go, until the next beat. DOWNLIFTER: while held (let go: at once) */
+        uint32_t beat = 4u * pf.P;
+        if (pf.act & PF_BIT(PF_BILD))
+            pf.bt += n;
+        else if (pf.bt && (pf.ph % beat) >= n)          /* (let go: on until a beat starts in this block) */
+            pf.act |= PF_BIT(PF_BILD);
+        else
+            pf.bt = 0;
+        pf.dt = pf.act & PF_BIT(PF_DOWN) ? pf.dt + n : 0u;
+    }
     perf_act = pf.act;
-    /* the filters: LPF from open down over a bar while its key is held, KNOB 1 left; HPF up, KNOB 1 right */
+    /* the filters: LPF from open down over a bar while its key is held (AMOUNT: how far), KNOB 1 left; HPF up; BUILD
+     * raises the HPF to ~1.2 kHz over its bar, DOWNLIFTER closes the LPF over its bar (both: by AMOUNT) */
     m = perf_k[0];
     {
         uint32_t bar = 16u * pf.P, t;
-        int32_t lt = PF_TOP, ht = 0;
+        int32_t lt = PF_TOP, ht = 0, span = PF_TOP - PF_LOW;
         pf.lt = (pf.act & PF_BIT(PF_LPF)) ? pf.lt + n : 0u;
         pf.ht = (pf.act & PF_BIT(PF_HPF)) ? pf.ht + n : 0u;
         if (pf.lt) {
             t = pf.lt < bar ? pf.lt : bar;
-            lt = PF_TOP - (int32_t)((uint32_t)(PF_TOP - PF_LOW) / 64u * (t * 64u / bar));
+            lt = PF_TOP - span * (int32_t)perf_amount(PF_LPF) / 100 * (int32_t)(t * 64u / bar) / 64;
         }
-        if (m < 0 && PF_TOP + m * (PF_TOP - PF_LOW) / 100 < lt)
-            lt = PF_TOP + m * (PF_TOP - PF_LOW) / 100;
+        if (pf.dt) {
+            int32_t d;
+            t = pf.dt < bar ? pf.dt : bar;
+            d = PF_TOP - span * (int32_t)perf_amount(PF_DOWN) / 100 * (int32_t)(t * 64u / bar) / 64;
+            if (d < lt)
+                lt = d;
+        }
+        if (m < 0 && PF_TOP + m * span / 100 < lt)
+            lt = PF_TOP + m * span / 100;
         if (pf.ht) {
             t = pf.ht < bar ? pf.ht : bar;
-            ht = (int32_t)((uint32_t)(PF_TOP - PF_LOW) / 64u * (t * 64u / bar));
+            ht = span * (int32_t)perf_amount(PF_HPF) / 100 * (int32_t)(t * 64u / bar) / 64;
         }
-        if (m > 0 && m * (PF_TOP - PF_LOW) / 100 > ht)
-            ht = m * (PF_TOP - PF_LOW) / 100;
+        if (pf.bt) {                                /* (37 << 8: index 37, 30 Hz x 2^(37 / 7), ~1.2 kHz) */
+            int32_t b;
+            t = pf.bt < bar ? pf.bt : bar;
+            b = (37 << 8) * (int32_t)perf_amount(PF_BILD) / 100 * (int32_t)(t * 64u / bar) / 64;
+            if (b > ht)
+                ht = b;
+        }
+        if (m > 0 && m * span / 100 > ht)
+            ht = m * span / 100;
         pf.lc += clamp(lt - pf.lc, -192, 192);      /* ~45 ms over the range */
         pf.hc += clamp(ht - pf.hc, -192, 192);
         for (k = 0; k < 3u; k++) {                  /* the coefficients, between two table rows */
@@ -367,15 +442,40 @@ static __attribute__((noinline)) int perf_begin(uint32_t n)
             pf.lk[k] = (int16_t)(PF_SVF[i][k] + (((PF_SVF[i < 63 ? i + 1 : 63][k] - PF_SVF[i][k]) * f) >> 8));
             pf.hk[k] = (int16_t)(PF_SVF[j][k] + (((PF_SVF[j < 63 ? j + 1 : 63][k] - PF_SVF[j][k]) * g) >> 8));
         }
+        /* BUILD / DOWNLIFTER on the shifter: the ratio and the shifted share follow their bar (by AMOUNT). BUILD: up to
+         * +2 semitones (the delay shortens 0.1225 a sample: 256901 / 2^21); DOWNLIFTER: down to an octave below, the
+         * ratio 2^-x (1 - 2^-x ~ x (0.693 - 0.193 x)) */
+        if (pf.mode == BM_HARM && pf.hdyn) {
+            uint32_t tt = pf.hdyn == 1u ? pf.bt : pf.dt, fr = pf_frac(tt, bar), x;
+            x = (fr << 1) * (pf.hdyn == 1u ? perf_amount(PF_BILD) : perf_amount(PF_DOWN)) / 100u;   /* Q16 */
+            if (pf.hdyn == 1u)
+                pf.hinc = 0u - ((256901u * (x >> 4)) >> 12);
+            else
+                pf.hinc = ((x * ((45416u - ((12648u * x) >> 16)) >> 4)) >> 12) << 5;   /* (Q16 x (.693 - .193 x), << 21) */
+            pf.hs = (int32_t)fr;
+        }
     }
-    {   /* REV / ECHO THROW: their shares glide (THR_SLOPE a sample) to full while held, back to 0 when let go */
-        int32_t s = THR_SLOPE * (int32_t)n;
+    {   /* REV / ECHO THROW: their shares glide (THR_SLOPE a sample) to their AMOUNT while held, back to 0 when let go;
+         * BUILD's bar also takes the reverb send to full. ECHO THROW's feedback 0.5 .. 0.9 by its AMOUNT (fx.c) */
+        int32_t s = THR_SLOPE * (int32_t)n, rt = 0;
+        uint32_t bar = 16u * pf.P;
+        if (pf.act & PF_BIT(PF_RTHR))
+            rt = (int32_t)perf_amount(PF_RTHR) * 32768 / 100;   /* (100 %: full) */
+        if (pf.bt && (int32_t)pf_frac(pf.bt, bar) > rt)
+            rt = (int32_t)pf_frac(pf.bt, bar);
         pf.rw = pf.rw1;
         pf.ew = pf.ew1;
-        pf.rw1 += clamp((pf.act & PF_BIT(PF_RTHR) ? 32768 : 0) - pf.rw1, -s, s);
+        pf.rw1 += clamp(rt - pf.rw1, -s, s);
         pf.ew1 += clamp((pf.act & PF_BIT(PF_ETHR) ? 32768 : 0) - pf.ew1, -s, s);
+        pf.efb = 16384 + (int32_t)perf_amount(PF_ETHR) * 131;
         pf.thr = (pf.rw | pf.rw1 | pf.ew | pf.ew1) != 0;
     }
+    /* RANDOMISE: at each 1/16 every part's cutoff and shape get a new offset (voice.c perf_rnd: through the voices'
+     * modulation, nothing stored), up to +-AMOUNT x 48; let go: none */
+    if ((pf.act & PF_BIT(PF_RAND)) && (!ph0 || bnd < n || !pf.rnd))
+        perf_rand(1);
+    else if (!(pf.act & PF_BIT(PF_RAND)) && pf.rnd)
+        perf_rand(0);
     pf.mute = 0;
     for (k = 0; k < NTRK; k++)
         if (((held >> (PF_M1 + k)) & 1u) || pf.mg[k] != 32768)
@@ -553,8 +653,61 @@ static __attribute__((noinline)) void perf_harm(int32_t l, int32_t r, int32_t *y
     if (pf.len <= HB_MASK)
         pf.len++;
     pf.hph += pf.hinc;
+    if (pf.hdyn) {                                  /* BUILD / DOWNLIFTER: towards the shifted alone as their bar goes */
+        *yl = pf_mix(l << 1, sl_ << 1, pf.hs);
+        *yr = pf_mix(r << 1, sr_ << 1, pf.hs);
+        return;
+    }
     *yl = l + (l >> 3) + ((sl_ * 45875) >> 15);     /* 0.56 live + 0.7 shifted (x2: stored at half) */
     *yr = r + (r >> 3) + ((sr_ * 45875) >> 15);
+}
+
+/* GLITCH on one sample (noinline: perf_block's loop keeps its layout): recording always; at each 1/16 a move with the
+ * chance AMOUNT % (rng): 1 a 1/32 or 1/64 repeat of what came just before, 2 the 1/16 before reversed, 3 the 1/16
+ * before an octave down (half speed), 4 a 1/32 of silence; else the live sound. A move's edges cross-fade with the
+ * live sound (SL_RAMP). The loop's frames hold half the level, so they are read x2 */
+static __attribute__((noinline)) void perf_glitch(int32_t l, int32_t r, int32_t *yl, int32_t *yr)
+{
+    uint32_t j = pf.gj, P = pf.gP, f, e;
+    int32_t a, b;
+    const int16_t *q;
+    pf.wr = pb_rec(pf.wr, l, r);
+    *yl = l;
+    *yr = r;
+    if (j >= P) {                                   /* a new 1/16 */
+        uint32_t rn = rng();
+        pf.gj = j = 0;
+        pf.gP = P = pf.P;
+        pf.gbase = pf.wr;
+        pf.gmove = 0;
+        if (pf.wr > P && P < 2u * PB_FRAMES - 64u && ((rn & 0xFFFFu) * 100u >> 16) < perf_amount(PF_GLCH)) {
+            pf.gmove = (uint8_t)(1u + ((rn >> 16) & 3u));
+            pf.glen = (rn >> 20) & 1u ? P >> 1 : P >> 2;   /* (a repeat: a 1/32 or a 1/64) */
+        }
+    }
+    pf.gj = j + 1u;
+    if (!pf.gmove)
+        return;
+    if (pf.gmove == 4u) {                           /* a 1/32 of silence */
+        a = b = 0;
+        if (j >= P >> 1) {
+            a = l;
+            b = r;
+        }
+    } else {
+        f = pf.gmove == 1u ? pf.gbase - (pf.glen >> 1) + ((j % pf.glen) >> 1) :
+            pf.gmove == 2u ? pf.gbase - 1u - (j >> 1) : pf.gbase - (P >> 1) + (j >> 2);
+        q = &sl_buf[0][0] + 2u * (f & (PB_FRAMES - 1u));
+        a = q[0] << 1;
+        b = q[1] << 1;
+    }
+    e = j < P - 1u - j ? j : P - 1u - j;            /* the edges: from and back to the live sound */
+    if (e < (uint32_t)SL_RAMP) {
+        a = l + (((a - l) * (int32_t)e) >> SL_RAMP_LOG2);
+        b = r + (((b - r) * (int32_t)e) >> SL_RAMP_LOG2);
+    }
+    *yl = a;
+    *yr = b;
 }
 
 /* the buffer effect faded out: the next one, or the buffer back. Once per effect, out of the per-sample loop
@@ -572,8 +725,10 @@ static __attribute__((noinline)) void perf_buf_done(void)
     }
 }
 
-/* the buffer effect on one sample: the share pf.w of what it plays, the rest live */
-static inline void perf_buf(int32_t *pl, int32_t *pr)
+/* the buffer effect on one sample: the share pf.w of what it plays, the rest live. noinline (G.5): perf_block's
+ * per-sample loop stays small for every mode (target_budget.py counts what the loop holds); a call a sample while a
+ * buffer effect plays */
+static __attribute__((noinline)) void perf_buf(int32_t *pl, int32_t *pr)
 {
     int32_t l = *pl, r = *pr, yl = 0, yr = 0, on = 0;
     if (pf.mode == BM_LOOP) {
@@ -631,8 +786,11 @@ static inline void perf_buf(int32_t *pl, int32_t *pr)
     } else if (pf.mode == BM_HARM) {
         perf_harm(l, r, &yl, &yr);
         on = 2;                                     /* (KNOB 4 is the shimmer: the level stays full) */
+    } else if (pf.mode == BM_GLCH) {
+        perf_glitch(l, r, &yl, &yr);
+        on = 2;                                     /* (the live sound between its moves: full) */
     }
-    pf.tw = on && pf.src != PF_N ? on == 2 ? 32768 : 32768 - perf_k[3] * 327 : 0;
+    pf.tw = on && pf.src != PF_N ? on == 2 ? 32768 : pf.lvl : 0;
     pf.w += clamp(pf.tw - pf.w, -SL_SLOPE, SL_SLOPE);
     if (pf.w) {
         *pl = pf_mix(l, yl, pf.w);
@@ -754,11 +912,61 @@ static __attribute__((noinline)) void perf_phaser(int32_t *bl, int32_t *br, uint
     }
 }
 
+/* PUMP's gain at q samples into the beat (beat samples long), floor fl (Q15): down in 10 ms, back over the beat (a
+ * square law: slow out of the duck, quick at its end) */
+static int32_t pump_at(uint32_t q, uint32_t beat, int32_t fl)
+{
+    uint32_t x;
+    if (q < 441u)
+        return 32768 - (int32_t)((uint32_t)(32768 - fl) * q / 441u);
+    x = beat > 441u ? ((q - 441u) * 1024u / (beat - 441u)) << 5 : 32768u;   /* Q15 */
+    if (x > 32768u)
+        x = 32768u;
+    return fl + (int32_t)(((uint32_t)(32768 - fl) * ((x * x) >> 15)) >> 15);
+}
+/* TRANCE GATE and PUMP, after CRUSH, while on or gliding back: the master's level a sample at a time. GATE: the 1/16s
+ * of its pattern (perf_gpat) open, the others down to 1 - AMOUNT, 1 ms edges. PUMP: ducks on every quarter note to its
+ * floor (AMOUNT: 0 .. -24 dB). Both in time with pf.ph (the transport's 1/16 clock) */
+static __attribute__((noinline)) void perf_gain(int32_t *bl, int32_t *br, uint32_t n)
+{
+    uint32_t i, P = pf.P, ph0 = pf.ph - n, st = (ph0 / P) & 15u, left = P - ph0 % P, beat = 4u * P;
+    int gate = (pf.act >> PF_GATE) & 1u, pump = (pf.act >> PF_PUMP) & 1u;
+    int32_t off = (int32_t)perf_amount(PF_GATE) * 327, p0 = 32768 - pf.pa, p1, fl, gg = 32768 - pf.ga;
+    {
+        uint32_t a = perf_amount(PF_PUMP), k = a / 5u;
+        fl = k >= 20u ? PUMP_FL[20] : PUMP_FL[k] + (((int32_t)PUMP_FL[k + 1u] - PUMP_FL[k]) * (int32_t)(a % 5u)) / 5;
+    }
+    p1 = pump ? pump_at((ph0 + n) % beat, beat, fl) : 32768;
+    if (!pump)                                      /* (let go: back up within the glide) */
+        p1 = p0 + clamp(32768 - p0, -745 * (int32_t)n, 745 * (int32_t)n);
+    p1 = (p1 - p0) / (int32_t)n;                    /* (now the glide's step a sample) */
+    for (i = 0; i < n; i++) {
+        int32_t gt, g;
+        if (i == left)
+            st = (st + 1u) & 15u;
+        gt = !gate || ((perf_gpat >> st) & 1u) ? 32768 : 32768 - off;
+        gg += clamp(gt - gg, -745, 745);            /* (1 ms edges) */
+        g = p0 + p1 * (int32_t)(i + 1u);
+        g = (gg * g) >> 15;
+        bl[i] = mulq16(bl[i], (uint32_t)g << 1);
+        br[i] = mulq16(br[i], (uint32_t)g << 1);
+    }
+    p0 += p1 * (int32_t)n;
+    if (!pump && p0 > 32768 - (int32_t)n)           /* (the glide's rounding: home) */
+        p0 = 32768;
+    pf.pa = 32768 - p0;
+    pf.ga = 32768 - gg;
+}
+
 /* after the master level: the buffer effect, LPF, HPF, CRUSH on l / r (stereo, Q15) */
 static __attribute__((noinline)) void perf_block(int32_t *bl, int32_t *br, uint32_t n)
 {
     uint32_t i, a = pf.act0, sh, hold;
     int32_t c = perf_k[1], lt, ht, ct;
+    if ((pf.act & PF_BIT(PF_CRSH)) && (int32_t)perf_amount(PF_CRSH) > c)   /* the CRUSH key: its AMOUNT, KNOB 2's if more */
+        c = (int32_t)perf_amount(PF_CRSH);
+    if (pf.src < PF_NFX)                            /* the buffer effect's level: its AMOUNT, less KNOB 4's DEPTH cut */
+        pf.lvl = ((int32_t)perf_amount(pf.src) * 32768 / 100) * (32768 - perf_k[3] * 327) >> 15;   /* (100 %: 32768) */
     if (c)
         pf.cc = c;
     ct = c ? 32768 : 0;
@@ -814,6 +1022,8 @@ static __attribute__((noinline)) void perf_block(int32_t *bl, int32_t *br, uint3
         perf_flanger(bl, br, n);
     if ((pf.act & PF_BIT(PF_PHS)) || pf.pw)
         perf_phaser(bl, br, n);
+    if ((pf.act & (PF_BIT(PF_GATE) | PF_BIT(PF_PUMP))) || pf.ga || pf.pa)
+        perf_gain(bl, br, n);
     pf.busy = pf.act || pf.mode != BM_NONE || pf.w || pf.la || pf.ha || pf.cw || pf.td || pf.mute || pf.fw || pf.pw || pf.thr ||
-              pf.fn || perf_k[0] || perf_k[1] || perf_k[2];
+              pf.fn || perf_k[0] || perf_k[1] || perf_k[2] || pf.ga || pf.pa || pf.rnd || pf.bt || pf.dt;
 }

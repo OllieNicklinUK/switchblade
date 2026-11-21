@@ -151,6 +151,10 @@ static uint32_t voice_victim(const track_t *self, int soft, track_t **pp)
 }
 
 static uint32_t voice_kills;                            /* voices given up (budget, overload): console, hostsim */
+/* RANDOMISE's offsets (perform.c, the audio ISR, a 1/16 at a time): each part's cutoff [0] and shape [1], in
+ * 0..127 units (vmod_t's << 8); 0 = none */
+static volatile int8_t perf_rnd[NTRK][2];
+static volatile uint8_t perf_rnd_on;           /* .. set while any is (one test a voice block when off) */
 static void voice_kill(voice_t *v)                      /* fade out over the next block (env_tick stage 4) */
 {
     v->gate = 0;
@@ -772,6 +776,10 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         if (v->vel > 110)                               /* accent opens the filter with the env */
             m.cutoff += (m.envq15 * 24) >> 7;
         m.shape = (64 << 8) + ((lfo * p[P_LD_SHP]) >> 7) + ((m.envq15 * p[P_ED_SHP]) >> 7);
+        if (perf_rnd_on) {                              /* RANDOMISE (perform.c, GLOBAL): its offsets a 1/16, nothing stored */
+            m.cutoff += perf_rnd[(t - trk) & 3][0] * 256;
+            m.shape += perf_rnd[(t - trk) & 3][1] * 256;
+        }
         if (mod.on)                                     /* the modulation matrix (mod.c) */
             mod_voice(t, v, &m, v->fine + tune_fine + bend_fine);
         e->render(t, v, spread_on > v->side ? spread_buf : out, n, &m);   /* (SPREAD: the left ones) */

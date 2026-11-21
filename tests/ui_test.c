@@ -2723,7 +2723,7 @@ static int test_layer(void)
         memcpy(before, TSEL->step, sizeof before);
         btn_down(B_FX); key_down(white(2)); frame();
         ok = ui.layer == LAYER_FX && !gates() && !mo_msgs(mo) && (kb_layer >> white(2)) & 1u &&
-             (perf_held & PF_BIT(PF_R32));                    /* white key 3 (A3): REPEAT 1/32 */
+             (perf_held & PF_BIT(PF_REV));                    /* white key 3 (A3): REVERSE (G.5's map) */
         for (i = 0; i < 40u; i++) events_block(CTL);
         ok &= !memcmp(before, TSEL->step, sizeof before) && ui.cursor == cur;
         bad += check("FX + a key: the map at once; no voice, no MIDI, no recording, no step written", ok);
@@ -2742,10 +2742,11 @@ static int test_layer(void)
     ok &= gates() > 0 && !((kb_layer >> white(0)) & 1u);
     key_up(white(0)); key_up(white(4)); frame();
     bad += check("FX let go first: the key holds its effect and the map; a new key is a note", ok && !ui.layer && !perf_held);
-    /* OCT UP (G4) and OCT DN (A4), the 9th and 10th white keys: held effects, silent; KNOB 4 the shimmer while
-     * held, back to 0 with FX; B4 on does nothing */
+    /* OCT UP and OCT DN, mapped by the user onto G4 and A4 (G.5: off the default map): held effects, silent; KNOB 4 the
+     * shimmer while held, back to 0 with FX; B4 TRANCE GATE, D5 ECHO THROW, F5 RANDOMISE (G.5's map) */
     ui_power_on();
     usb.config = 1; mo = mo_w;
+    perf_map_put(fx_keys, 8, PF_OUP); perf_map_put(fx_keys, 9, PF_ODN); frame();
     btn_down(B_FX); key_down(white(8)); frame();
     ok = ui.layer == LAYER_FX && !gates() && mo_w == mo && perf_held == PF_BIT(PF_OUP);
     perf_begin(CTL);                                    /* (an audio block: OCT UP runs, KNOB 4 is SHIMR) */
@@ -2754,13 +2755,14 @@ static int test_layer(void)
     key_up(white(8)); key_down(white(9)); frame();
     ok &= perf_held == PF_BIT(PF_ODN) && !gates() && mo_w == mo;
     key_up(white(9)); key_down(white(10)); frame();
-    ok &= perf_held == PF_BIT(PF_FLG) && (kb_layer >> white(10)) & 1u && !gates();   /* (1.2: B4 FLANGER, C5 PHASER) */
+    ok &= perf_held == PF_BIT(PF_GATE) && (kb_layer >> white(10)) & 1u && !gates();   /* (G.5: B4 TRANCE GATE) */
     key_up(white(10)); key_down(white(12)); frame();
-    ok &= perf_held == PF_BIT(PF_RTHR) && (kb_layer >> white(12)) & 1u && !gates();   /* (1.5.1: D5 REV THROW) */
+    ok &= perf_held == PF_BIT(PF_ETHR) && (kb_layer >> white(12)) & 1u && !gates();   /* (G.5: D5 ECHO THROW) */
     key_up(white(12)); key_down(white(14)); frame();
-    ok &= !perf_held && (kb_layer >> white(14)) & 1u && !gates();
+    ok &= perf_held == PF_BIT(PF_RAND) && (kb_layer >> white(14)) & 1u && !gates();   /* (G.5: F5 RANDOMISE) */
     key_up(white(14)); btn_up(B_FX); frame();
-    bad += check("FX + G4 / A4: OCT UP / OCT DN held, silent, no MIDI; KNOB 4 turns; B4 FLANGER, D5 REV THROW, F5 nothing; FX let go: K4 0",
+    memset(fx_keys, 0, 10); frame();
+    bad += check("FX + G4 / A4 (mapped): OCT UP / OCT DN held, silent, no MIDI; KNOB 4 turns; B4 GATE, D5 ECHO, F5 RAND; FX let go: K4 0",
                  ok && !perf_held && !ui.layer && !perf_k[3] && mo_w == mo);
     /* REVERB > TYPE (FX family, global): ROOM / SPRING / HALL on KNOB 1 (HALL at power-on since 1.2), kept by a
      * project */
@@ -2885,19 +2887,17 @@ static int test_layer(void)
         a = leds_at(0); b2 = leds_at(250);
         k = white(1);
         ok = ((a >> k) & 1u) && ((b2 >> k) & 1u);                    /* held: lit */
-        for (i = 0; i < 14u; i++)                                     /* the other effects (F3 .. E5): breathe */
+        for (i = 0; i < 16u; i++)                                     /* the other effects (every white key, G.5): breathe */
             ok &= i == 1u || ((a ^ b2) >> white(i)) & 1u;
-        for (i = 14; i < 16u; i++)                                    /* F5 G5: no effect, dark */
-            ok &= !((a | b2) >> white(i) & 1u);
         ok &= ((a ^ b2) >> key_at(1, 0)) & 1u && !((a | b2) >> key_at(1, 4) & 1u);   /* a mute breathes, a spare black dark */
         song.g[G_BPM] = 72;
         a = leds_at(0); b2 = leds_at(250);
-        ok &= !((a | b2) >> white(0) & 1u) && !((a | b2) >> white(3) & 1u);   /* 1/8, REVERSE: too long at 72 */
-        ok &= ((a ^ b2) >> white(2)) & 1u;                            /* 1/32 still blinks */
+        ok &= !((a | b2) >> white(2) & 1u);                          /* REVERSE (1/8): too long at 72 */
+        ok &= ((a ^ b2) >> white(0)) & 1u;                            /* REPEAT 1/16 still blinks */
         song.g[G_BPM] = 120;
     }
     key_up(white(1)); btn_up(B_FX); frame();
-    bad += check("map LEDs: held lit, the 14 effects breathe (1.5.1: D5 E5 the throws), F5 G5 and a too-long REPEAT dark", ok);
+    bad += check("map LEDs: held lit, the other 15 effects breathe (G.5's map), a too-long REVERSE dark", ok);
     usb.config = 0;
     return bad;
 }
@@ -6712,34 +6712,34 @@ static int test_fx_map(void)
     frame();
     for (ok = 1, p = 0; p < PF_KEYS; p++)
         ok &= perf_map[p] == PF_DEF[p];
-    bad += check("FX map: settings of 0 (before 1.2) are the default: 1.1.5's ten keys, B4 FLANGER, C5 PHASER, D5 E5 the throws", ok);
+    bad += check("FX map: settings of 0 are the default (G.5): R16 R32 REV GLCH LPF HPF BILD DOWN TAPE FRZ GATE PUMP ECHO RVTH RAND CRSH", ok);
     snd = TSEL->preset | (uint32_t)TSEL->eng_req << 8;
     btn_down(B_FX); key_down(b4); frame();
-    ok = perf_held == PF_BIT(PF_FLG) && ui.layer == LAYER_FX;
+    ok = perf_held == PF_BIT(PF_GATE) && ui.layer == LAYER_FX;
     turn(EN_PRESET, 1); keyboard_block();               /* (keyboard_block: the ISR's next block) */
-    ok &= perf_map[10] == PF_PHS && perf_held == PF_BIT(PF_PHS) && msg_is("B4 PHASER");
-    turn(EN_PRESET, 1); keyboard_block();               /* 1.5.1: the throws, after PHASER */
-    ok &= perf_map[10] == PF_RTHR && perf_held == PF_BIT(PF_RTHR) && msg_is("B4 REV THROW");
+    ok &= perf_map[10] == PF_PUMP && perf_held == PF_BIT(PF_PUMP) && msg_is("B4 PUMP");
     turn(EN_PRESET, 1); keyboard_block();
-    ok &= perf_map[10] == PF_ETHR && perf_held == PF_BIT(PF_ETHR) && msg_is("B4 ECHO THROW");
+    ok &= perf_map[10] == PF_RAND && perf_held == PF_BIT(PF_RAND) && msg_is("B4 RANDOMISE");
+    turn(EN_PRESET, 1); keyboard_block();
+    ok &= perf_map[10] == PF_CRSH && perf_held == PF_BIT(PF_CRSH) && msg_is("B4 CRUSH");
     turn(EN_PRESET, 1); keyboard_block();               /* past the last: NONE */
     ok &= perf_map[10] == PF_N && !perf_held && msg_is("B4 NONE") && (kb_layer >> b4) & 1u;
     turn(EN_PRESET, 1); keyboard_block();               /* round: the first */
     ok &= perf_map[10] == PF_R8 && perf_held == PF_BIT(PF_R8);
     turn(EN_PRESET, -1); turn(EN_PRESET, -1); turn(EN_PRESET, -1); turn(EN_PRESET, -1); keyboard_block();
-    ok &= perf_map[10] == PF_PHS && perf_held == PF_BIT(PF_PHS) && lys.rp_dirty;
+    ok &= perf_map[10] == PF_PUMP && perf_held == PF_BIT(PF_PUMP) && lys.rp_dirty;
     ok &= (TSEL->preset | (uint32_t)TSEL->eng_req << 8) == snd && !gates();
-    bad += check("  FX + B4 held + PRESETS: PHASER, REV THROW, ECHO THROW, NONE, round to REPEAT 1/8 and back, each held at once; no sound load", ok);
+    bad += check("  FX + B4 held + PRESETS: PUMP, RANDOMISE, CRUSH, NONE, round to REPEAT 1/8 and back, each held at once; no sound load", ok);
     btn_down(B_EDIT); frame(); btn_up(B_EDIT); frame(); keyboard_block();
-    ok = perf_map[10] == PF_FLG && perf_held == PF_BIT(PF_FLG) && msg_is("B4 FLANGER (DEF)") && ui.layer == LAYER_FX;
-    bad += check("  EDIT with the key held: its default (FLANGER) back, the layer open", ok);
-    turn(EN_PRESET, -1); keyboard_block();              /* B4: OCT DN */
+    ok = perf_map[10] == PF_GATE && perf_held == PF_BIT(PF_GATE) && msg_is("B4 TRANCE GATE (DEF)") && ui.layer == LAYER_FX;
+    bad += check("  EDIT with the key held: its default (TRANCE GATE) back, the layer open", ok);
+    turn(EN_PRESET, -1); keyboard_block();              /* B4: DOWNLIFTER */
     key_up(b4); frame();
-    ok = !perf_held && perf_map[10] == PF_ODN;
+    ok = !perf_held && perf_map[10] == PF_DOWN;
     turn(EN_PRESET, 1);                                 /* no key held: nothing; how */
-    ok &= perf_map[10] == PF_ODN && msg_is("HOLD A KEY: ASSIGN");
+    ok &= perf_map[10] == PF_DOWN && msg_is("HOLD A KEY: ASSIGN");
     key_down(white(1)); frame();                        /* G3 */
-    ok &= perf_held == PF_BIT(PF_R16);
+    ok &= perf_held == PF_BIT(PF_R32);                  /* (G.5: G3 REPEAT 1/32) */
     key_up(white(1)); btn_up(B_FX); frame();
     ok &= !ui.layer && !lys.rp_dirty;                   /* (closed: settings_save) */
     bad += check("  the key let go: PRESETS changes nothing (HOLD A KEY: ASSIGN); FX let go: the map saved", ok);
@@ -6748,10 +6748,10 @@ static int test_fx_map(void)
         settings_export(&pp);
         memset(fx_keys, 0, 10);
         frame();
-        ok = perf_map[10] == PF_FLG;
+        ok = perf_map[10] == PF_GATE;
         ok &= settings_import(&pp, (int)sizeof pp) == 1;
         frame();
-        ok &= perf_map[10] == PF_ODN;
+        ok &= perf_map[10] == PF_DOWN;
         for (p = 0; p < PF_KEYS; p++)
             ok &= p == 10u || perf_map[p] == PF_DEF[p];
         memset(&pp.favorites, 0, sizeof pp.favorites);
@@ -6760,7 +6760,7 @@ static int test_fx_map(void)
         frame();
         for (p = 0; p < PF_KEYS; p++)
             ok &= perf_map[p] == PF_DEF[p];
-        bad += check("  the map with the settings (exported, imported: B4 OCT DN, the rest default); older settings: default", ok);
+        bad += check("  the map with the settings (exported, imported: B4 DOWNLIFTER, the rest default); older settings: default", ok);
     }
     /* the lock (a double tap of FX): one hand holds a key, the other turns PRESETS; EDIT keeps the lock */
     ui_power_on();
@@ -6768,22 +6768,22 @@ static int test_fx_map(void)
     go_title("ENV"); frame();
     press(B_FX); press(B_FX); frames(100);
     ok = ui.lock == LAYER_FX;
-    key_down(white(1)); frame();                        /* G3: REPEAT 1/16 */
+    key_down(white(1)); frame();                        /* G3: REPEAT 1/32 (G.5's map) */
     turn(EN_PRESET, 1); keyboard_block();
-    ok &= perf_map[1] == PF_R32 && perf_held == PF_BIT(PF_R32) && msg_is("G3 REPEAT 1/32");
+    ok &= perf_map[1] == PF_REV && perf_held == PF_BIT(PF_REV) && msg_is("G3 REVERSE");
     btn_down(B_EDIT); frame(); btn_up(B_EDIT); frame(); keyboard_block();
-    ok &= perf_map[1] == PF_R16 && perf_held == PF_BIT(PF_R16) && ui.lock == LAYER_FX && ui.layer == LAYER_FX &&
+    ok &= perf_map[1] == PF_R32 && perf_held == PF_BIT(PF_R32) && ui.lock == LAYER_FX && ui.layer == LAYER_FX &&
           str_eq(cur_page()->title, "ENV");
     turn(EN_PRESET, -1); keyboard_block();
-    ok &= perf_map[1] == PF_R8;
+    ok &= perf_map[1] == PF_R16;
     key_up(white(1)); frame();
     press(B_EDIT);                                      /* no key held: EDIT closes the lock as before */
     ok &= !ui.lock && !perf_held;
-    bad += check("  locked (FX double tap): G3 held + PRESETS: REPEAT 1/32; EDIT: 1/16, the lock stays; no key: EDIT closes it", ok);
-    {   /* the cells name what the keys hold: G3 "1/8" now, B4 FLNG */
-        ok = str_eq(PF_CELL[perf_map[1]], "1/8") && str_eq(PF_CELL[perf_map[10]], "FLNG") && str_eq(PF_CELL[perf_map[12]], "VERB") &&
-             str_eq(PF_CELL[perf_map[13]], "ECHO") && perf_map[14] == PF_N;
-        bad += check("  the map's cells: G3 1/8 (remapped), B4 FLNG, D5 VERB, E5 ECHO (1.5.1's throws), F5 empty", ok);
+    bad += check("  locked (FX double tap): G3 held + PRESETS: REVERSE; EDIT: 1/32, the lock stays; no key: EDIT closes it", ok);
+    {   /* the cells name what the keys hold: G3 "1/16" now, B4 GATE */
+        ok = str_eq(PF_CELL[perf_map[1]], "1/16") && str_eq(PF_CELL[perf_map[10]], "GATE") && str_eq(PF_CELL[perf_map[12]], "ECHO") &&
+             str_eq(PF_CELL[perf_map[13]], "VERB") && str_eq(PF_CELL[perf_map[14]], "RAND");
+        bad += check("  the map's cells: G3 1/16 (remapped), B4 GATE, D5 ECHO, E5 VERB, F5 RAND (G.5's map)", ok);
     }
     memset(fx_keys, 0, 10);
     frame();
@@ -6802,9 +6802,11 @@ static int test_fx_latch(void)
     turn(EN_K4, 5);  ok = perf_k[3] == 0;                         /* DEPTH 100 %: right stays at 100 */
     turn(EN_K4, -30); ok &= perf_k[3] == 30;                      /* left: 70 % */
     turn(EN_K4, 10); ok &= perf_k[3] == 20;                       /* right: 80 % */
+    perf_map_put(fx_keys, 8, PF_OUP); frame();                    /* (G.5: OCT UP off the default map; mapped on G4) */
     key_down(white(8)); frame(); perf_begin(CTL);                 /* OCT UP: KNOB 4 is SHIMR, right is more */
     turn(EN_K4, 10); ok &= perf_k[3] == 30;
     key_up(white(8)); frame(); btn_up(B_FX); frame();
+    memset(fx_keys, 0, 10); frame();
     bad += check("#40 FX + KNOB 4: DEPTH rises to the right, falls to the left; SHIMR (OCT UP) rises to the right",
                  ok && !perf_k[3]);
     /* OFF (the default; a byte older settings leave 0) */
@@ -8070,6 +8072,84 @@ static int test_scenes(void)
     return bad;
 }
 
+/* SCENES G.6 (2026-11-21): MUTATE nudges every part's CUT RES ENV within an eighth of their range (PREV: back exactly);
+ * a scene brings back the effects latched when it was saved (none: none); MORPH (KNOB 1) glides a part of the same
+ * machine to the target's values (half at 64, all at 127) and swaps one of another machine at the middle (its level 0
+ * there), and 0 is the base exactly; OCT+ and a short press of a filled slot picks the target, saving nothing */
+static int test_scenes_g6(void)
+{
+    static track_t base[NTRK], tgt[NTRK];
+    int bad = 0, ok;
+    uint32_t k, j, e1, e2;
+    const engine_t *en;
+    ui_power_on();
+    scene_boot();
+    go_page(GR_SCENE); frame();
+    /* MUTATE */
+    memcpy(base, trk, sizeof base);
+    sc_tap(black(5));
+    ok = msg_is("MUTATED");
+    for (k = 0, j = 0; k < NTRK; k++) {
+        uint32_t i;
+        en = ENGINES[trk[k].eng_req % NENGINES];
+        for (i = 0; i < 3u; i++) {
+            const param_desc_t *d = track_desc(&trk[k], en->knob[i]);
+            int32_t dv = trk[k].p[en->knob[i]] - base[k].p[en->knob[i]];
+            if (d) ok &= abs(dv) <= (d->max - d->min) / 8 + 1;
+            j += dv != 0;
+        }
+    }
+    sc_tap(black(4));
+    bad += check("scenes G.6: MUTATE nudges CUT RES ENV of every part (an eighth at most); PREV brings them back exactly",
+                 ok && j > 0u && sc_same(base));
+    /* latched effects per scene */
+    perf_latched = PF_BIT(PF_GATE) | PF_BIT(PF_PUMP);
+    sc_save(0);
+    perf_latched = 0;
+    sc_save(1);
+    perf_latched = PF_BIT(PF_LPF);
+    sc_tap(white(0));
+    ok = perf_latched == (PF_BIT(PF_GATE) | PF_BIT(PF_PUMP));
+    sc_tap(white(1));
+    bad += check("scenes G.6: a scene brings back the effects latched when saved (GATE PUMP); one saved with none: none",
+                 ok && perf_latched == 0u);
+    /* MORPH: slot 3 the base, slot 4 the target: T1 the same machine (E1, LEVEL differ), T2 another machine */
+    e1 = trk[0].eng_req;
+    e2 = (trk[1].eng_req + 1u) % NENGINES;
+    en = ENGINES[e1];
+    trk[0].p[en->knob[0]] = 20; trk[0].p[P_LEVEL] = 60;
+    memcpy(base, trk, sizeof base);
+    sc_save(2);
+    trk[0].p[en->knob[0]] = 120; trk[0].p[P_LEVEL] = 100;
+    set_engine_of(&trk[1], e2);
+    memcpy(tgt, trk, sizeof tgt);
+    sc_save(3);
+    sc_tap(white(2));                                  /* base: slot 3 */
+    btn_down(B_OCTUP); frame(); key_down(white(3)); frames(200); key_up(white(3)); frame(); btn_up(B_OCTUP); frame();
+    ok = scene_morph_target() == 3u && sc_same(base);
+    bad += check("scenes G.6: OCT+ and a short press of a filled slot: MORPH's target, nothing saved", ok);
+    turn(EN_K1, 64);                                   /* MORPH ~ half */
+    scene_poll();
+    ok = scene_morph() >= 60u && scene_morph() <= 70u;
+    {
+        int32_t m = (int32_t)scene_morph();
+        ok &= trk[0].p[en->knob[0]] == (int16_t)(20 + (100 * m) / 127) && trk[0].p[P_LEVEL] == (int16_t)(60 + (40 * m) / 127);
+        ok &= m < 64 ? trk[1].eng_req == base[1].eng_req : trk[1].eng_req == e2;
+    }
+    scene_morph_set(127); scene_poll();
+    ok &= trk[0].p[en->knob[0]] == 120 && trk[0].p[P_LEVEL] == 100 && trk[1].eng_req == e2 &&
+          trk[1].p[P_LEVEL] == tgt[1].p[P_LEVEL];
+    scene_morph_set(64); scene_poll();
+    ok &= trk[1].eng_req == e2 && trk[1].p[P_LEVEL] == 0;
+    scene_morph_set(0); scene_poll();
+    ok &= sc_same(base);
+    bad += check("scenes G.6: MORPH glides the same machine's knobs and LEVEL, swaps another machine at the middle "
+                 "(level 0 there); 0: the base exactly", ok);
+    ui_power_on();
+    scene_boot();
+    return bad;
+}
+
 /* the header's slot letter (ui_draw.c head_slot): the PROJECT slot of the selected track's pattern; "A*" edited since;
  * none at power-on and after a PHRASES pattern */
 static uint32_t head_ink_cols(int32_t x0, int32_t x1)  /* header columns x0..x1 with anything not BG */
@@ -8333,6 +8413,7 @@ int main(void)
     bad += test_information();
     bad += test_head_slot();
     bad += test_scenes();
+    bad += test_scenes_g6();
     bad += test_product_ux();
     bad += test_page_cycles();
     bad += test_led();

@@ -296,8 +296,8 @@ static int idle_leds(void)
  * slot, 1.2) */
 /* GLOBAL's keys (song.grid 3; the scenes plan rev 6, section 3): a white key recalls its slot (1..16, F3 .. G5); with
  * SHIFT (OCT+ held) it saves the four parts there: an empty slot at once, a full one once the key has been held 1 s
- * (GK_HOLD_MS) with OCT+, instead of a dialog. Black keys 1..4 (F#3 G#3 A#3 C#4) mute / unmute parts 1..4 (P_MUTE, as GLO
- * SET's); 5 (D#4) PREV, 6 (F#4) MUTATE (G.6: nothing yet), 7 (G#4) NEXT. FX held: the layer's (its effects, mutes) */
+ * (GK_HOLD_MS) with OCT+, instead of a dialog; a full one let go sooner is MORPH's target (G.6). Black keys 1..4 (F#3 G#3 A#3 C#4) mute / unmute parts 1..4 (P_MUTE, as GLO
+ * SET's); 5 (D#4) PREV, 6 (F#4) MUTATE (G.6), 7 (G#4) NEXT. FX held: the layer's (its effects, mutes) */
 #define GK_HOLD_MS 1000u
 static struct { uint16_t hold; uint8_t key[SCN_SLOTS]; uint32_t t0[SCN_SLOTS]; } gk;
 static void global_keys(uint32_t notes)
@@ -324,6 +324,8 @@ static void global_keys(uint32_t notes)
             ui.force = 1;
         } else if (p == 4u) {
             scene_prev();
+        } else if (p == 5u) {
+            scene_mutate();                             /* (G.6) */
         } else if (p == 6u) {
             scene_next();
         }
@@ -331,8 +333,11 @@ static void global_keys(uint32_t notes)
     for (s = 0; gk.hold && s < SCN_SLOTS; s++) {
         if (!((gk.hold >> s) & 1u))
             continue;
-        if (!shift || !((fm1_in.notes >> gk.key[s]) & 1u))
-            gk.hold &= (uint16_t)~(1u << s);            /* let go first: nothing saved */
+        if (!shift || !((fm1_in.notes >> gk.key[s]) & 1u)) {
+            gk.hold &= (uint16_t)~(1u << s);            /* let go first: nothing saved; the morph's target (G.6) */
+            if (shift)
+                scene_morph_to(s);
+        }
         else if (fm1_ms - gk.t0[s] >= GK_HOLD_MS) {
             gk.hold &= (uint16_t)~(1u << s);
             scene_save(s);
@@ -352,7 +357,10 @@ static void global_knob(uint32_t k, int32_t s)
         perf_k[0] = (int8_t)clamp(perf_k[0] + accel(EN_K1 + 1u, s, 200), -100, 100);
     else if (k == 2u)
         perf_k[2] = (int8_t)clamp(perf_k[2] + accel(EN_K1 + 2u, s, 100), 0, 100);
-    else {
+    else if (((fm1_in.buttons >> panel.btn[B_OCTUP]) & 1u) && ((perf_held | perf_latched) & PF_BIT(PF_GATE))) {
+        scene_gate_step(s > 0 ? 1 : -1);                /* SHIFT + KNOB 4, GATE on: its 16 patterns (the chips show it) */
+        gl_gate_t = fm1_ms;
+    } else {
         uint32_t e = perf_last();
         if (e >= PF_NFX)
             return;

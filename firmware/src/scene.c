@@ -21,7 +21,7 @@
  * which swaps the two (PREV again: back). NEXT: the next filled slot after the current one, queued as a key is.
  * Main loop only (scene_poll from ui_input), never the audio ISR. */
 #define SCN_NONE 0xFFu
-#define SCN_GATE_DEF 0xB6DBu                          /* the plan's default TRANCE GATE: x.xx x.x. xx.x x.xx (bit 0 the 1st 1/16) */
+#define SCN_GATE_DEF 0xDB5Du                          /* the plan's default TRANCE GATE: x.xx x.x. xx.x x.xx (bit 0 the 1st 1/16) */
 static project_store_t scn_img[SCN_SLOTS] __attribute__((section(".pool")));   /* the bank's mirror */
 static project_store_t scn_prev __attribute__((section(".pool")));            /* the state before the last recall */
 static project_t scn_dec __attribute__((section(".pool")));                   /* a scene decoded (main loop) */
@@ -34,6 +34,18 @@ static struct {
     uint8_t err;                                      /* the last flash write failed (retried at the next STOP) */
     uint16_t gate;                                    /* the TRANCE GATE pattern of the state now (G.5 plays it) */
 } scn = {0, 0, SCN_NONE, SCN_NONE, 0, 0, SCN_GATE_DEF};
+/* MORPH (G.6): KNOB 1 / CC 86 glide the four parts from the scene now (the base, kept when MORPH leaves 0) towards the
+ * target slot (OCT+ and a short press of a filled slot): each part's four knobs (the machine's CUT RES ENV and its own)
+ * and LEVEL; a part whose machine differs plays its own sound to the middle, the target's after it, its level dipping
+ * to nothing at the middle. Back at 0: the base again, exactly. A recall, PREV or MUTATE ends it (the base is the new
+ * state's) */
+static uint8_t scn_morph;                             /* 0..127: KNOB 1, CC 86 on channel 16 */
+static uint8_t scn_mt = SCN_NONE;                     /* the morph's target slot */
+static struct {
+    uint8_t on, last, swapped;                        /* base kept; the value applied last; parts on the target's machine */
+    uint8_t eng[NTRK], preset[NTRK], teng[NTRK], tpreset[NTRK];
+    int16_t p[NTRK][P_COUNT], tp[NTRK][P_COUNT];      /* the base's parameters, the target's */
+} mo __attribute__((section(".pool")));
 
 static uint16_t scn_gate_of(const project_t *p)
 {
@@ -46,6 +58,12 @@ static int scn_capture(project_store_t *img)
     project_capture(&proj_scratch);
     proj_scratch.chain.row[15].slot[0] = (uint8_t)scn.gate;
     proj_scratch.chain.row[15].slot[1] = (uint8_t)(scn.gate >> 8);
+    {   /* (G.6) the effects latched now (FX LATCH): row 14 slots 0..2, 24 bits */
+        uint32_t l = perf_latched & ((1u << PF_NFX) - 1u);
+        proj_scratch.chain.row[14].slot[0] = (uint8_t)l;
+        proj_scratch.chain.row[14].slot[1] = (uint8_t)(l >> 8);
+        proj_scratch.chain.row[14].slot[2] = (uint8_t)(l >> 16);
+    }
     proj_scratch.sum = proj_sum(&proj_scratch);
     return proj_pack(img, &proj_scratch);
 }
@@ -67,6 +85,17 @@ static int scene_engines(uint32_t s, uint8_t *e)
 }
 static uint32_t scene_morph(void);
 static void scene_morph_set(int32_t v);
+static void mo_part(uint32_t k, int target);
+/* TRANCE GATE's pattern of the state now (saved with a scene): one of GATE_PAT (perform.c), stepped by d */
+static uint32_t scene_gate(void) { return scn.gate; }
+static void scene_gate_step(int32_t d)
+{
+    uint32_t i;
+    for (i = 0; i < 16u && GATE_PAT[i] != scn.gate; i++) ;
+    i = (uint32_t)((int32_t)(i < 16u ? i : 0u) + d) & 15u;
+    scn.gate = GATE_PAT[i];
+    perf_gpat = scn.gate;
+}
 
 /* a decoded scene becomes the four parts (not the globals). Playing, called while the tracks wait at their top (seq.c
  * scn_due), so no step is half old, half new. A part that keeps its machine keeps its voices (they finish on the new
@@ -97,6 +126,12 @@ static void scn_apply(const project_t *p)
     }
     fm1_irq_on();
     scn.gate = scn_gate_of(p);
+    perf_latched = ((uint32_t)p->chain.row[14].slot[0] | (uint32_t)p->chain.row[14].slot[1] << 8 |
+                    (uint32_t)p->chain.row[14].slot[2] << 16) & ((1u << PF_NFX) - 1u);   /* (G.6) its latched effects */
+    mo.on = 0;                                        /* (MORPH: this is the base now) */
+    mo.last = 0;
+    scn_morph = 0;
+    perf_gpat = scn.gate;                             /* (perform.c: the ISR's copy; latched GATE: from the next 1/16) */
     pat_from_set(0);                                  /* (the header's PROJECT letter: none) */
     undo.trk = 0;                                     /* (ui.c: the undo copy was another scene's) */
     for (k = 0; k < NTRK; k++)
@@ -190,6 +225,7 @@ static void scene_prev(void)
     if (!scn_capture(&proj_wire))                     /* (proj_wire: a free 3840 B while the swap is made) */
         return;
     proj_wire_gen++;
+    mo.on = 0;                                        /* (MORPH: the base is the state PREV brings back) */
     if (scn_load_img(&scn_prev)) {
         memcpy(&scn_prev, &proj_wire, sizeof scn_prev);
         scn.q = SCN_NONE;
@@ -238,8 +274,125 @@ static void scene_save(uint32_t s)
 
 /* main loop, once a pass: a queued scene at the loop's end (or at once, stopped meanwhile), then one unsaved slot to
  * the flash when stopped */
-static uint8_t scn_morph;                             /* CC 86 on channel 16 (0..127): MORPH's amount (G.6 plays it) */
 static uint32_t scene_morph(void) { return scn_morph; }
+static uint32_t scene_morph_target(void) { return scn_mt; }
+/* OCT+ and a short press of a filled slot: the morph's target */
+static void scene_morph_to(uint32_t s)
+{
+    if (!scene_used(s))
+        return;
+    if (mo.on && s != scn_mt) {                       /* (another target: from the base again) */
+        uint32_t k;
+        for (k = 0; k < NTRK; k++)
+            mo_part(k, 0);
+        mo.on = 0;
+        mo.swapped = 0;
+        mo.last = 0;
+        scn_morph = 0;
+    }
+    scn_mt = (uint8_t)s;
+    scn_say(" MORPH TARGET", s);
+    ui.force = 1;
+}
+/* a part k becomes the base's or the target's whole sound (machine, preset, every parameter) */
+static void mo_part(uint32_t k, int target)
+{
+    track_t *t = &trk[k];
+    uint32_t e = target ? mo.teng[k] : mo.eng[k];
+    int16_t v = t->p[P_VOICE];
+    fm1_irq_off();
+    t->eng_req = (uint8_t)e;
+    t->preset = target ? mo.tpreset[k] : mo.preset[k];
+    memcpy(t->p, target ? mo.tp[k] : mo.p[k], sizeof t->p);
+    fm1_irq_on();
+    if (t->p[P_VOICE] != v)
+        panic_req |= (uint8_t)(1u << k);
+}
+static void scn_morph_poll(void)
+{
+    uint32_t m = scn_morph, k, i;
+    if (m == mo.last)
+        return;
+    if (!m) {                                         /* back at 0: the base, exactly */
+        for (k = 0; mo.on && k < NTRK; k++)
+            mo_part(k, 0);
+        mo.on = 0;
+        mo.swapped = 0;
+        mo.last = 0;
+        ui.force = 1;
+        return;
+    }
+    if (!mo.on) {                                     /* leaving 0: the base now, the target from its image */
+        if (!scene_used(scn_mt) || !proj_import(&scn_dec, &scn_img[scn_mt], sizeof scn_img[scn_mt])) {
+            mo.last = (uint8_t)m;
+            return;
+        }
+        proj_bound(&scn_dec);
+        for (k = 0; k < NTRK; k++) {
+            uint32_t e = scn_dec.t[k].engine % NENGINES;
+            mo.eng[k] = trk[k].eng_req;
+            mo.preset[k] = trk[k].preset;
+            memcpy(mo.p[k], trk[k].p, sizeof mo.p[k]);
+            mo.teng[k] = (uint8_t)e;
+            mo.tpreset[k] = (uint8_t)(ENGINES[e]->npresets ? scn_dec.t[k].preset % ENGINES[e]->npresets : 0u);
+            for (i = 0; i < P_COUNT; i++)
+                mo.tp[k][i] = (int16_t)param_fit(param_desc_of(e, i), scn_dec.t[k].p[i]);
+        }
+        mo.on = 1;
+        mo.swapped = 0;
+    }
+    for (k = 0; k < NTRK; k++) {
+        track_t *t = &trk[k];
+        if (mo.teng[k] == mo.eng[k]) {                /* one machine: its four knobs and LEVEL glide */
+            const engine_t *en = ENGINES[mo.eng[k] % NENGINES];
+            uint32_t j;
+            for (j = 0; j < 5u; j++) {
+                uint32_t id = j < 4u ? en->knob[j] : P_LEVEL;
+                if (id < P_COUNT)
+                    t->p[id] = (int16_t)(mo.p[k][id] + ((int32_t)(mo.tp[k][id] - mo.p[k][id]) * (int32_t)m) / 127);
+            }
+        } else {                                      /* another machine: the swap at the middle, the level dipping */
+            int tgt = m >= 64u;
+            if (tgt != (int)((mo.swapped >> k) & 1u)) {
+                mo_part(k, tgt);
+                mo.swapped ^= (uint8_t)(1u << k);
+            }
+            t->p[P_LEVEL] = (int16_t)(tgt ? mo.tp[k][P_LEVEL] * (int32_t)(m - 64u) / 63 :
+                                            mo.p[k][P_LEVEL] * (int32_t)(64u - m) / 64);
+        }
+    }
+    mo.last = (uint8_t)m;
+    sync_reload = 1;
+}
+/* MUTATE (black key 6): a random nudge to every part's CUT, RES and ENV (+-1/8 of each one's range), the state before it
+ * kept for PREV; SHIFT + a slot saves it */
+static void scene_mutate(void)
+{
+    uint32_t k, j;
+    if (scn_capture(&scn_prev))
+        scn.has_prev = 1;
+    mo.on = 0;
+    mo.last = 0;
+    scn_morph = 0;
+    for (k = 0; k < NTRK; k++) {
+        const engine_t *en = ENGINES[trk[k].eng_req % NENGINES];
+        for (j = 0; j < 3u; j++) {
+            uint32_t id = en->knob[j];
+            const param_desc_t *d;
+            int32_t span;
+            if (id >= P_COUNT || !(d = track_desc(&trk[k], id)))
+                continue;
+            span = (d->max - d->min) / 8;
+            if (span < 1)
+                span = 1;
+            trk[k].p[id] = (int16_t)clamp(trk[k].p[id] + (int32_t)(rng() % (uint32_t)(2 * span + 1)) - span, d->min, d->max);
+        }
+    }
+    scn.cur = SCN_NONE;                               /* (no slot holds this) */
+    sync_reload = 1;
+    ui.force = 1;
+    ui_message("MUTATED");
+}
 static void scene_morph_set(int32_t v) { scn_morph = (uint8_t)(v < 0 ? 0 : v > 127 ? 127 : v); }
 static void scene_poll(void)
 {
@@ -250,6 +403,7 @@ static void scene_poll(void)
     fm1_irq_on();
     if (v & 0x80u)
         scn_morph = (uint8_t)(v & 127u);
+    scn_morph_poll();                                 /* (G.6) MORPH: KNOB 1 or CC 86 moved */
     if (!(ui_prefs2 & (PREF_PCIN_OFF >> 16))) {       /* (MENU > MIDI > PC IN OFF: scenes' too) */
         if ((v >> 16) & 0x80u)
             scene_recall_now((v >> 16) & 15u);        /* Program Change: at once (on the controller's boundary) */
@@ -290,6 +444,7 @@ static void scene_boot(void)
     scn.cur = scn.q = SCN_NONE;
     scn.has_prev = 0;
     scn.gate = SCN_GATE_DEF;
+    perf_gpat = scn.gate;
     for (s = 0; s < SCN_SLOTS; s++) {
         int n = -1;
 #if FELUCCA_FLASH

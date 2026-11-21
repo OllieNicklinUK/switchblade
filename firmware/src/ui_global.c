@@ -9,8 +9,8 @@
  *  192  the knob panel, 48 px (ui_rack.c rk_panel): KNOB 1 MORPH, 2 FILTER, 3 THROW, 4 AMOUNT
  *
  * A slot: its number; filled, four little squares in the four parts' machine colours (that scene's machines) and the
- * number lit; empty, dim. The scene now: a lit edge; queued: an amber edge, blinking; saved while playing and not yet in
- * the flash: an amber dot. A chip: off dim; held lit in the selected machine's colour; latched outlined in it; the one
+ * number lit; empty, dim. The scene now: a lit edge; queued: an amber edge, blinking; MORPH's target: a half-lit edge;
+ * saved while playing and not yet in the flash: an amber dot. A chip: off dim; held lit in the selected machine's colour; latched outlined in it; the one
  * KNOB 4 sets (the last pressed): a dot. Each strip is drawn again only when what it shows changed (gl_sig). */
 #define GL_Y0 H_HEAD                                    /* the grid strip: 24 .. 143 */
 #define GL_GH 120
@@ -28,13 +28,16 @@ typedef char gl_fits[GL_CY + GL_CH == RK_KY ? 1 : -1];
 #define GL_QUEUE RK_AMBER
 
 static uint32_t gl_sig[3];                              /* the grid, the chips, the knobs */
+static uint32_t gl_gate_t;                              /* when SHIFT + KNOB 4 last stepped GATE's pattern (ui_input.c) */
+#define GL_GATE_MS 1500u                                /* .. the chips show it that long */
+static int gl_gate_on(void) { return gl_gate_t && fm1_ms - gl_gate_t < GL_GATE_MS; }
 
 /* "01".."16" */
 static void gl_num(char *b, uint32_t n) { b[0] = (char)('0' + n / 10u); b[1] = (char)('0' + n % 10u); b[2] = 0; }
 
 /* the chips' labels: the FX layer's effects (perform.c PF_*), 4 letters at most (D's glyphs) */
 static const char *const GL_CHIP[PF_NFX] = {"R8", "R16", "R32", "REV", "LPF", "HPF", "TAPE", "FRZ", "OCT+", "OCT-", "FLNG",
-                                            "PHSR", "RVTH", "ECHO"};
+                                            "PHSR", "RVTH", "ECHO", "GLCH", "BILD", "DOWN", "GATE", "PUMP", "RAND", "CRSH"};
 static const char *const GL_KNOB[4] = {"MORPH", "FILTER", "THROW", "AMOUNT"};
 
 /* the status line's right-hand text: a knob just turned (its name and value), else the queued scene; 0 none */
@@ -70,12 +73,13 @@ static int gl_status(char *s, uint16_t *col)
 /* the grid strip */
 static void gl_grid(void)
 {
-    uint32_t s, cur = scene_cur(), q = scene_queued(), m = scene_mask(), sig, k;
+    uint32_t s, cur = scene_cur(), q = scene_queued(), m = scene_mask(), mt = scene_morph_target(), sig, k;
     uint8_t eng[SCN_SLOTS][NTRK];
     char st[24], b[12];
     uint16_t sc = 0;
     int on = gl_status(st, &sc);
-    sig = 0x474Cu + m * 2654435761u + cur * 7919u + q * 104729u + ux.gen * 3u + (on ? str_hash(sc, st) : 0u);
+    sig = 0x474Cu + m * 2654435761u + cur * 7919u + q * 104729u + ux.gen * 3u + (on ? str_hash(sc, st) : 0u) +
+          mt * 131071u;
     for (s = 0; s < SCN_SLOTS; s++) {
         if (!scene_engines(s, eng[s]))
             memset(eng[s], 0xFF, NTRK);
@@ -93,7 +97,8 @@ static void gl_grid(void)
     for (s = 0; s < SCN_SLOTS; s++) {
         int32_t x = GL_CX0 + (int32_t)(s % 4u) * (GL_CW + GL_CG), y = 3 + (int32_t)(s / 4u) * (GL_RH + GL_RG);
         int used = (m >> s) & 1u, now = s == cur, queued = s == q;
-        uint16_t edge = now ? GL_LIT : queued && ((fm1_ms / 250u) & 1u) ? GL_QUEUE : 0;
+        uint16_t edge = now ? GL_LIT : queued && ((fm1_ms / 250u) & 1u) ? GL_QUEUE :
+                        s == mt && used ? ux_mix(GL_STEEL, GL_LIT, 45) : 0;   /* (MORPH's target: half-lit) */
         if (edge)
             cv_rrect(x - 1, y - 1, GL_CW + 2, GL_RH + 2, 4, edge, GL_STEEL);   /* the edge: the window inside it */
         rk_window(x, y, GL_CW, GL_RH, edge ? edge : GL_STEEL);
@@ -128,6 +133,8 @@ static void gl_chips(void)
              last * 131u + rk_eng(TSEL) * 104729u + ux.gen * 3u;
     for (p = 0; p < PF_KEYS; p++)
         sig = sig * 33u + perf_map[p];
+    if (gl_gate_on())
+        sig = sig * 977u + scene_gate() + 1u;
     if (!ui.force && sig == gl_sig[1])
         return;
     gl_sig[1] = sig;
@@ -135,6 +142,15 @@ static void gl_chips(void)
     ctl_brushed_c(0, 240, GL_CY, GL_CH, RGB(24, 27, 31), RGB(44, 48, 54));
     cv_rect(0, 0, 240, 1, RK_BLACK);
     cv_rect(0, 1, 240, 1, RGB(64, 68, 76));
+    if (gl_gate_on()) {                                 /* GATE's pattern: its 16 steps, lit = open */
+        uint32_t g = scene_gate();
+        for (p = 0; p < 16u; p++) {
+            int32_t x = 8 + (int32_t)(p % 8u) * 28, y = 5 + (int32_t)(p / 8u) * 21;
+            cv_rrect(x + 4, y + 3, 18, 12, 2, (g >> p) & 1u ? glow : RGB(40, 44, 50), RGB(30, 33, 38));
+        }
+        cv_blit(0, GL_CY);
+        return;
+    }
     for (p = 0; p < PF_KEYS; p++) {
         uint32_t e = perf_map[p];
         int32_t x = 8 + (int32_t)(p % 8u) * 28, y = 5 + (int32_t)(p / 8u) * 21, w = 26, h = 18;

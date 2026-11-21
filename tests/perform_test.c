@@ -428,8 +428,8 @@ static int test_keys(void)
             ok &= !kb_layer && !perf_held && mo_w == mo0;
         }
         fm1_in.buttons = 0;
-        bad += check("the keys without an effect (F5 G5, 8 black from D#4): silent, nothing held",
-                     ok && assigned == 0xAD5BFFu);  /* F3 .. C5 but D#4 F#4 G#4 A#4, D5, E5 (1.5.1's throws) */
+        bad += check("the keys without an effect (7 black from D#4): silent, nothing held",
+                     ok && assigned == 0x5AD5BFFu);  /* every white key (G.5's map), the 4 mute keys F#3 G#3 A#3 C#4 */
         kb_mask = perf_mask = 0;
     }
     usb.config = 0;
@@ -920,9 +920,11 @@ static int test_map(void)
     memset(b, 0, sizeof b);
     for (p = 0; p < PF_KEYS; p++)                       /* all 0 (every setting before 1.2): the default */
         ok &= perf_map_of(b, p) == PF_DEF[p];
-    bad += check("map: settings of 0 (before 1.2) read as the default (1.1.5's ten, FLANGER, PHASER, the throws, 2 none)",
-                 ok && PF_DEF[10] == PF_FLG && PF_DEF[11] == PF_PHS && PF_DEF[12] == PF_RTHR && PF_DEF[13] == PF_ETHR &&
-                 PF_DEF[14] == PF_N && PF_DEF[0] == PF_R8);
+    bad += check("map: settings of 0 read as the default (G.5, 2026-11-21: R16 R32 REV GLCH LPF HPF BILD DOWN TAPE FRZ GATE "
+                 "PUMP ECHO RVTH RAND CRSH)",
+                 ok && PF_DEF[0] == PF_R16 && PF_DEF[3] == PF_GLCH && PF_DEF[6] == PF_BILD && PF_DEF[7] == PF_DOWN &&
+                 PF_DEF[10] == PF_GATE && PF_DEF[11] == PF_PUMP && PF_DEF[12] == PF_ETHR && PF_DEF[13] == PF_RTHR &&
+                 PF_DEF[14] == PF_RAND && PF_DEF[15] == PF_CRSH);
     ok = 1;
     for (p = 0; p < PF_KEYS; p++)                       /* any effect (or none) on any key, the others untouched */
         for (e = 0; e <= PF_NFX; e++) {
@@ -1020,15 +1022,15 @@ static int test_map(void)
         fm1_in.buttons = 0;
         kb_mask = perf_mask = 0;
     }
-    snprintf(what, sizeof what, "map: the default map on the keys: F3 .. A4 as 1.1.5, B4 FLANGER, C5 PHASER, D5 E5 REV / ECHO THROW");
+    snprintf(what, sizeof what, "map: the default map on the keys (G.5): A4 FRZ, B4 GATE, C5 PUMP, D5 ECHO, E5 RVTH, F5 RAND, G5 CRSH");
     {
         uint32_t k;
         ok = 1;
         for (k = 0; k < 27u; k++)
             if (!key_black(k))
                 ok &= perf_key(k) == (key_place(k) < PF_KEYS ? PF_DEF[key_place(k)] : PF_N);
-        ok &= perf_key(18) == PF_FLG && perf_key(19) == PF_PHS && perf_key(16) == PF_ODN && perf_key(21) == PF_RTHR &&
-              perf_key(23) == PF_ETHR && perf_key(24) == PF_N;
+        ok &= perf_key(18) == PF_GATE && perf_key(19) == PF_PUMP && perf_key(16) == PF_FRZ && perf_key(21) == PF_ETHR &&
+              perf_key(23) == PF_RTHR && perf_key(24) == PF_RAND && perf_key(26) == PF_CRSH;
     }
     bad += check(what, ok);
     return bad;
@@ -1363,12 +1365,12 @@ static int test_throw(void)
         perf_map_put(m, 0, PF_RTHR);
         perf_map_put(m, 1, PF_ETHR);
         ok = (m[0] & 31u) == 14u && ((m[0] >> 5 | m[1] << 3) & 31u) == 15u && perf_map_of(m, 0) == PF_RTHR &&
-             perf_map_of(m, 1) == PF_ETHR && PF_NFX == 14 && PF_DEF[12] == PF_RTHR && PF_DEF[13] == PF_ETHR;
-        m[0] = (uint8_t)((m[0] & ~31u) | 16u);         /* code 16: a later firmware's effect -> the key's default */
+             perf_map_of(m, 1) == PF_ETHR && PF_NFX == 21 && PF_DEF[12] == PF_ETHR && PF_DEF[13] == PF_RTHR;   /* (G.5) */
+        m[0] = (uint8_t)((m[0] & ~31u) | 30u);         /* code 30: a later firmware's effect -> the key's default (G.5: 16..22 are its 7) */
         ok &= perf_map_of(m, 0) == PF_DEF[0];
-        perf_map_put(m, 12, PF_RTHR);                   /* D5's default: code 0 */
-        ok &= perf_map_of(m, 12) == PF_RTHR && !(m[7] & 0xF0u) && !(m[8] & 1u);
-        bad += check("assignable: REV / ECHO THROW are codes 14 / 15 on any key, D5 / E5 by default; older codes as before", ok);
+        perf_map_put(m, 12, PF_ETHR);                   /* D5's default (G.5: ECHO THROW): code 0 */
+        ok &= perf_map_of(m, 12) == PF_ETHR && !(m[7] & 0xF0u) && !(m[8] & 1u);
+        bad += check("assignable: REV / ECHO THROW are codes 14 / 15 on any key, E5 / D5 by default (G.5); older codes as before", ok);
     }
     return bad;
 }
@@ -1412,6 +1414,12 @@ static double cost_run(int on)
     } else if (on == 7) {                           /* REV THROW and ECHO THROW together (1.5.1) */
         perf_press(PF_RTHR, 1);
         perf_press(PF_ETHR, 1);
+    } else if (on == 8) {                           /* G.5's heaviest stack: GLITCH (every 1/16) + LPF + HPF + CRUSH + GATE
+                                                     * + PUMP + ECHO THROW */
+        static const int G5[] = {PF_GLCH, PF_LPF, PF_HPF, PF_CRSH, PF_GATE, PF_PUMP, PF_ETHR};
+        perf_amount_set(PF_GLCH, 100);
+        for (k = 0; k < sizeof G5 / sizeof G5[0]; k++)
+            perf_press((uint32_t)G5[k], 1);
     }
     i0 = instr_now();
     for (f = 0; f < 2u * FS; f += CTL)
@@ -1425,7 +1433,7 @@ static double cost_run(int on)
 static int test_cost(void)
 {
     double idle = cost_run(0), on = cost_run(1), harm = cost_run(2), rep = cost_run(3), plain = cost_run(4);
-    double flg = cost_run(5), phs = cost_run(6), thr = cost_run(7);
+    double flg = cost_run(5), phs = cost_run(6), thr = cost_run(7), g5 = cost_run(8);
     char what[200];
     int bad;
     if (!idle) {
@@ -1448,7 +1456,11 @@ static int test_cost(void)
     bad += check(what, (flg - rep) <= HOST_PIN(2.5 / 0.017, 232.0) && (phs - rep) <= HOST_PIN(2.5 / 0.017, 260.0));   /* (V2) Linux: +211 / +236 + 10 % */
     snprintf(what, sizeof what, "  REV THROW + ECHO THROW over idle: +%.0f, over REPEAT 1/16 +%.0f (device ~%.1f %%, at most 2 %%)",
              thr - idle, thr - rep, (thr - rep) * 0.017);
-    return bad + check(what, (thr - rep) * 0.017 <= 2.0);
+    bad += check(what, (thr - rep) * 0.017 <= 2.0);
+    perf_amt[PF_GLCH] = 0;
+    snprintf(what, sizeof what, "  G.5's heaviest stack (GLITCH LPF HPF CRUSH GATE PUMP ECHO) over idle: +%.0f (device ~%.1f %%, at most 8 %%)",
+             g5 - idle, (g5 - idle) * 0.017);
+    return bad + check(what, (g5 - idle) * 0.017 <= 8.0);
 }
 
 /* ------------------------------------------------------------ demos --- */
@@ -1610,6 +1622,108 @@ static void throw_demos(const char *dir)
     printf("perform: demo %s/throw_tour.wav (the three in a row)\n", dir);
 }
 
+
+/* 13. G.5 (the scenes plan, 2026-11-21): GLITCH, BUILD, DOWNLIFTER, TRANCE GATE, PUMP, RANDOMISE and the CRUSH key. Each:
+ *    it changes the sound while on; let go (BUILD: at the next beat), the live signal is back bit for bit after its ramp;
+ *    no click (a sample-to-sample step at most twice the input's own plus the ramps' share, on a 110 Hz sine). Then each
+ *    one's own: GATE's closed 1/16s down by AMOUNT, its open ones at unity; PUMP down ~12 dB 10 ms into a beat, back by its
+ *    end; GLITCH at AMOUNT 0 the live sound bit for bit, at 100 never; RANDOMISE's offsets on while held, none after;
+ *    BUILD's HPF and reverb share rise over its bar; DOWNLIFTER's LPF closes and the shifter's delay grows */
+static int32_t max_step(const int32_t *x, uint32_t a, uint32_t b)
+{
+    int32_t m = 0;
+    uint32_t t;
+    for (t = a + 1u; t < b; t++) {
+        int32_t d = abs(x[t] - x[t - 1u]);
+        if (d > m) m = d;
+    }
+    return m;
+}
+static int test_g5(void)
+{
+    static const struct { const char *name; uint32_t e, off; } E[] = {
+        {"GLITCH", PF_GLCH, 0}, {"BUILD", PF_BILD, 0}, {"DOWNLIFTER", PF_DOWN, 0}, {"TRANCE GATE", PF_GATE, 0},
+        {"PUMP", PF_PUMP, 0}, {"CRUSH (the key)", PF_CRSH, 0}};
+    int bad = 0, ok;
+    uint32_t i, t;
+    char what[160];
+    test_signal(110.0, 9000.0, 165.0, 7000.0);
+    for (i = 0; i < sizeof E / sizeof E[0]; i++) {
+        ev_t ev[] = {{8192, (int)E[i].e + 1}, {8192 + 4u * 4u * P16, -(int)E[i].e + -1}};   /* a bar at 120 BPM */
+        uint32_t back = 8192u + 4u * 4u * P16 + 4u * P16 + 2048u;   /* (let go + a beat for BUILD + the ramps) */
+        if (E[i].e == PF_GLCH)
+            perf_amount_set(PF_GLCH, 100);
+        run(120, 1, ev, 2, back + 44100u);
+        ok = !same(8192, 8192u + 4u * 4u * P16);
+        snprintf(what, sizeof what, "G.5 %s: changes the sound while on", E[i].name);
+        bad += check(what, ok);
+        ok = same(back, back + 44100u) && pf.ga == 0 && pf.pa == 0 && !pf.bt && !pf.dt;
+        snprintf(what, sizeof what, "G.5 %s: let go, the live signal back bit for bit", E[i].name);
+        bad += check(what, ok);
+        ok = max_step(out_l, 4096, back + 4096u) <= 2 * max_step(in_l, 4096, back + 4096u) + 1200 &&
+             max_step(out_r, 4096, back + 4096u) <= 2 * max_step(in_r, 4096, back + 4096u) + 1200;
+        snprintf(what, sizeof what, "G.5 %s: no click in or out (step <= 2x the input's + ramps)", E[i].name);
+        if (E[i].e == PF_GLCH || E[i].e == PF_CRSH)      /* (their sound is steps: GLITCH's moves cross-fade, CRUSH holds) */
+            ok = peak(out_l, 4096, back + 4096u) < 32768 * 2 && peak(out_r, 4096, back + 4096u) < 32768 * 2;
+        bad += check(what, ok);
+        perf_amt[E[i].e] = 0;
+    }
+    {   /* GATE: pattern 0x0001 (only each bar's first 1/16 open), AMOUNT 100: the closed ones near silence */
+        ev_t ev[] = {{0, PF_GATE + 1}};
+        int32_t open, shut;
+        perf_gpat = 0x0001u;
+        run(120, 1, ev, 1, 3u * 16u * P16);
+        open = peak(out_l, 16u * P16 + 200u, 16u * P16 + P16 - 200u);
+        shut = peak(out_l, 16u * P16 + P16 + 200u, 16u * P16 + 2u * P16 - 200u);
+        bad += check("G.5 GATE: an open 1/16 at unity, a closed one down by AMOUNT (100 %: silent)",
+                     open > 8500 && shut < 200);
+        perf_gpat = 0xDB5Du;
+    }
+    {   /* PUMP at AMOUNT 50 (-12 dB): 10 ms into a beat ~1/4, at the beat's end back near unity */
+        ev_t ev[] = {{0, PF_PUMP + 1}};
+        uint32_t b = 4u * P16, at = 4u * b;
+        int32_t duck, end;
+        run(120, 1, ev, 1, 6u * b);
+        duck = peak(out_l, at + 441u, at + 441u + 400u);
+        end = peak(out_l, at + b - 600u, at + b - 200u);
+        bad += check("G.5 PUMP: -12 dB (AMOUNT 50) 10 ms into a beat, back near unity at its end",
+                     duck > 1800 && duck < 3000 && end > 7600);
+    }
+    {   /* GLITCH at AMOUNT 0: the live sound, bit for bit (it records, never moves) */
+        ev_t ev[] = {{0, PF_GLCH + 1}};
+        perf_amount_set(PF_GLCH, 0);
+        run(120, 1, ev, 1, 2u * 16u * P16);
+        bad += check("G.5 GLITCH: AMOUNT 0 plays the live sound bit for bit", same(0, 2u * 16u * P16));
+        perf_amt[PF_GLCH] = 0;
+    }
+    {   /* RANDOMISE: offsets while held (some part's non-zero), none after */
+        ev_t ev[] = {{0, PF_RAND + 1}, {4u * P16, -(PF_RAND + 1)}};
+        int on = 0;
+        host_tracks_init();
+        perf_reset();
+        song.g[G_BPM] = 120;
+        song.playing = 1;
+        perf_start();
+        for (t = 0, i = 0; t < 8u * P16; t += CTL) {
+            int32_t bl[CTL] = {0}, br[CTL] = {0};
+            while (i < 2u && ev[i].t <= t) { perf_press((uint32_t)(ev[i].e > 0 ? ev[i].e - 1 : -ev[i].e - 1), ev[i].e > 0); i++; }
+            if (perf_begin(CTL)) perf_block(bl, br, CTL);
+            if (t < 4u * P16) on |= perf_rnd[0][0] | perf_rnd[1][1] | perf_rnd[2][0] | perf_rnd[3][1];
+        }
+        bad += check("G.5 RANDOMISE: the parts' cutoff / shape offsets while held, none after",
+                     on && !perf_rnd[0][0] && !perf_rnd[0][1] && !perf_rnd[3][0] && !pf.rnd);
+    }
+    {   /* BUILD and DOWNLIFTER: their filter and send / shifter follow their bar */
+        ev_t eb[] = {{0, PF_BILD + 1}}, ed[] = {{0, PF_DOWN + 1}};
+        run(120, 1, eb, 1, 16u * P16 + 4096u);
+        ok = pf.hc > (30 << 8) && pf.rw1 > 30000 && (int32_t)pf.hinc < 0 && pf.hs >= 32000;
+        run(120, 1, ed, 1, 16u * P16 + 4096u);
+        ok &= pf.lc < PF_LOW + (8 << 8) && pf.hinc > 900000u && pf.hs >= 32000;
+        bad += check("G.5 BUILD: HPF up to ~1.2 kHz, the reverb send full, pitch up; DOWNLIFTER: LPF down, an octave below",
+                     ok);
+    }
+    return bad;
+}
 int main(int argc, char **argv)
 {
     int bad = 0;
@@ -1624,6 +1738,7 @@ int main(int argc, char **argv)
     bad += test_mod();
     bad += test_map();
     bad += test_throw();
+    bad += test_g5();
     bad += test_cost();
     if (argc > 1)
         demos(argv[1]);
