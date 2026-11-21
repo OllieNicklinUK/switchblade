@@ -54,6 +54,19 @@ static int scene_used(uint32_t s) { return s < SCN_SLOTS && ((scn.used >> s) & 1
 static uint32_t scene_cur(void) { return scn.cur; }
 static uint32_t scene_queued(void) { return scn.q; }
 static uint32_t scene_mask(void) { return scn.used | (uint32_t)scn.dirty << 16; }
+/* slot s's four machines (e[0..3], engine numbers), read from its image (FOR4: each track's engine byte after its
+ * P_COUNT parameters); 0 = an empty slot */
+static int scene_engines(uint32_t s, uint8_t *e)
+{
+    uint32_t t;
+    if (!scene_used(s))
+        return 0;
+    for (t = 0; t < NTRK; t++)
+        e[t] = (uint8_t)(scn_img[s].raw[68u + t * (P_COUNT + 2u + NSTEP * 9u) + P_COUNT] % NENGINES);
+    return 1;
+}
+static uint32_t scene_morph(void);
+static void scene_morph_set(int32_t v);
 
 /* a decoded scene becomes the four parts (not the globals). Playing, called while the tracks wait at their top (seq.c
  * scn_due), so no step is half old, half new. A part that keeps its machine keeps its voices (they finish on the new
@@ -226,6 +239,8 @@ static void scene_save(uint32_t s)
 /* main loop, once a pass: a queued scene at the loop's end (or at once, stopped meanwhile), then one unsaved slot to
  * the flash when stopped */
 static uint8_t scn_morph;                             /* CC 86 on channel 16 (0..127): MORPH's amount (G.6 plays it) */
+static uint32_t scene_morph(void) { return scn_morph; }
+static void scene_morph_set(int32_t v) { scn_morph = (uint8_t)(v < 0 ? 0 : v > 127 ? 127 : v); }
 static void scene_poll(void)
 {
     uint32_t v;

@@ -559,6 +559,10 @@ static void machine_mode(void)
 static void pal_sweep(void) { pal(TSEL->eng_req % NENGINES); }   /* the value sweeps: the palette of the machine on the selected track (as the UI sets it) */
 static void state(void)                          /* a playing song with steps on every track */
 {
+    perf_held = perf_latched = 0;                    /* (GLOBAL's screens: no effect, no scene left from the last) */
+    memset((void *)perf_k, 0, sizeof perf_k);
+    scn_arm = scn_due = 0;
+    scene_boot();
     uint32_t i;
     ui_power_on();
     seq_fill = 0;                                /* (1.5.5: GLO's FILL, held in layer_glo_fill only; */
@@ -581,7 +585,7 @@ static void state(void)                          /* a playing song with steps on
 static void eng(uint32_t e) { set_engine_of(TSEL, e); }
 
 enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_PRESETS, S_PRESETS_NOFAV, S_USER, S_PHRASES, S_PROJECT,
-       S_TOOLS, S_GLOBAL, S_STEP, S_AUTO_STEPS, S_AUTO_ADD_CHANCE, S_MOTION, S_MIXER, S_MIXER_HOME, S_MIXER_PAN, S_ENV,
+       S_TOOLS, S_GLOBAL, S_GLOBAL_PLAY, S_GLOBAL_FX, S_STEP, S_AUTO_STEPS, S_AUTO_ADD_CHANCE, S_MOTION, S_MIXER, S_MIXER_HOME, S_MIXER_PAN, S_ENV,
        S_ENVDEST, S_LFO, S_MOD, S_FX, S_SLICER, S_DLY, S_SCL, S_CHORD, S_CHORD_WIDE, S_CHORD_OFF, S_ARP, S_VOICE,
        S_CLOCK, S_MENU_MIDI, S_EDIT_ANALOG, S_EDIT_WAVE, S_CONFIRM_SEQ, S_CONFIRM_PROJ, S_CONFIRM_USER, S_CONFIRM_PAT,
        S_CONFIRM_MOTION, S_CONFIRM_ERASE, S_MENU, S_MENU_SPEAKER, S_ABOUT, S_ABOUT_REC, S_ABOUT_CREDITS, S_ABOUT_END,
@@ -606,7 +610,7 @@ enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_PRESETS, S_PRESETS_NOFAV
        S_MENU_MIDI_AUTO, S_HOME_BIG_STOPPED, S_MIXER_MIDI, S_EDIT_BIG_OBX, S_EDIT_BIG_WAVE, S_EDIT_BIG_ACID,
        S_EDIT_BIG_DRIFT, S_COUNT };
 static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "message_key", "presets", "presets_nofav",
-    "user", "phrases", "project", "tools", "global", "step", "auto_steps", "auto_add_chance", "automation", "mixer",
+    "user", "phrases", "project", "tools", "global", "global_play", "global_fx", "step", "auto_steps", "auto_add_chance", "automation", "mixer",
     "mixer_from_home", "mixer_pan", "env", "env_dest", "lfo", "mod", "fx", "slicer", "dly", "scl", "chord",
     "chord_wide", "chord_off", "arp", "voice", "clock", "menu_midi", "edit_analog", "edit_wave", "confirm_seq",
     "confirm_project", "confirm_user", "confirm_pattern", "confirm_motion", "confirm_erase", "menu", "menu_speaker",
@@ -820,7 +824,35 @@ static void setup(int s)
     case S_PHRASES: go_page(GR_PATS); break;
     case S_PROJECT: song.playing = 0; project_save(1); song.g[G_SLOT] = 2; go_page(GR_SLOTS); ui.act = 4; break;
     case S_TOOLS: go_page(GR_TOOLS); ui.act = 1; break;
-    case S_GLOBAL: song.playing = 0; go_page(GR_SCENE); break;   /* GLOBAL (2026-11-20; SONG's screens retired) */
+    case S_GLOBAL: song.playing = 0; scene_boot(); go_page(GR_SCENE); break;   /* GLOBAL, an empty bank */
+    /* GLOBAL (the scenes plan G.4): slots 1, 2, 3, 5, 9, 16 filled with different machines, scene 2 now, 9 queued
+     * (playing; its edge lit), 16 saved while playing (the dot); FX: REPEAT 1/16 held, the LPF latched, FILTER turned */
+    case S_GLOBAL_PLAY: case S_GLOBAL_FX: {
+        static const uint8_t SL[6] = {0, 1, 2, 4, 8, 15};
+        uint32_t i, k;
+        song.playing = 0;
+        scene_boot();
+        for (i = 0; i < 6u; i++) {
+            for (k = 0; k < NTRK; k++)
+                set_engine_of(&trk[k], (i * 3u + k * (i + 1u)) % NENGINES);
+            scene_save(SL[i]);
+        }
+        scene_recall(1);
+        if (s == S_GLOBAL_PLAY) {
+            fm1_ms = 250u * (2u * (fm1_ms / 500u) + 1u) + 10u;   /* (the blink's lit half) */
+            song.playing = 1;
+            scene_recall(8);
+            scn.dirty |= 1u << 15;
+        } else {
+            perf_held |= 1u << PF_R16;
+            perf_latched |= 1u << PF_LPF;
+            perf_ord[PF_R16] = 2; perf_ord[PF_LPF] = 1;
+            perf_k[0] = -40;
+            ui.hot_col = 1; ui.hot_t = 200;
+        }
+        go_page(GR_SCENE); ui.msg_t = 0;
+        break;
+    }
     case S_STEP: song.rec = 1; go_page(GR_ROLL); ui.cursor = 6; break;
     /* 1.2 SEQ > AUTOMATION: a step's CHANCE and RATCH as rows among the locks and events (step 5's CHANCE selected, its
      * value just turned); + ADD CHANCE on step 4; the first row (PLAY ON, the counts, OCT+ CLEAR) */

@@ -1456,6 +1456,20 @@ static void ui_draw_page(uint32_t counting)
         draw_frame();
     felucca_dbg.stage = 3;
     draw_head();
+    if (global_view()) {                               /* GLOBAL: the whole screen its own (ui_global.c) */
+        draw_global();
+        if (ui.msg_t && !--ui.msg_t && ui.msg2[0]) {
+            str_cpy(ui.msg, ui.msg2, sizeof ui.msg);
+            ui.msg2[0] = 0;
+            ui.msg_t = 60;
+        }
+        if (ui.bpm_t)
+            ui.bpm_t--;
+        if (ui.hot_t)
+            ui.hot_t--;
+        ui.force = 0;
+        return;
+    }
     felucca_dbg.stage = 4;
     draw_columns();
     felucca_dbg.stage = 5;

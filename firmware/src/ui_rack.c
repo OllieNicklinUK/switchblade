@@ -348,9 +348,10 @@ static void rk_unit2_scope(uint32_t c, int32_t y, uint32_t seg)
 }
 
 /* the knob panel: KNOB 1..4 */
+static void rk_panel(const int32_t *a, const int32_t *lo, uint16_t glow);
 static void rk_knobs(void)
 {
-    uint16_t glow = RK_GLOW[rk_eng(TSEL)], well = RGB(14, 16, 19), track = RGB(38, 42, 48);
+    uint16_t glow = RK_GLOW[rk_eng(TSEL)];
     uint32_t k, sig = 0x4B4Eu + ux.gen * 7u + rk_eng(TSEL) * 131u + (ui.hot_t ? ui.hot_col + 1u : 0u) * 7919u;
     int32_t a[4], lo[4], bip[4];
     for (k = 0; k < 4u; k++) {
@@ -365,6 +366,13 @@ static void rk_knobs(void)
     if (!ui.force && sig == rk_sig[NTRK + 1u])
         return;
     rk_sig[NTRK + 1u] = sig;
+    rk_panel(a, lo, glow);
+}
+/* the knob panel's drawing (HOME's, GLOBAL's: ui_global.c): four knobs at angles a[], their arcs from lo[], in glow */
+static void rk_panel(const int32_t *a, const int32_t *lo, uint16_t glow)
+{
+    uint16_t well = RGB(14, 16, 19), track = RGB(38, 42, 48);
+    uint32_t k;
     cv_begin(240, RK_KH, RGB(26, 29, 33));
     ctl_brushed_c(0, 240, RK_KY, RK_KH, RGB(24, 27, 31), RGB(44, 48, 54));
     cv_rect(0, 0, 240, 1, RK_BLACK);

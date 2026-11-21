@@ -339,6 +339,28 @@ static void global_keys(uint32_t notes)
         }
     }
 }
+/* GLOBAL's knobs: KNOB 1 MORPH (toward the slot last pressed with SHIFT; G.6 plays it; CC 86 too), KNOB 2 FILTER (the FX
+ * layer's macro, bipolar: left the LPF closes, right the HPF opens, centre off), KNOB 3 THROW (the dry mix into the delay
+ * and reverb sends), KNOB 4 AMOUNT (the main control of the effect pressed last, held or latched; none: nothing). FILTER
+ * and THROW stay set when GLOBAL is left, as with FX LATCH (the FX LED lit; FX + OCT- clears them) */
+static int32_t accel(uint32_t role, int32_t s, int32_t range);
+static void global_knob(uint32_t k, int32_t s)
+{
+    if (k == 0u)
+        scene_morph_set((int32_t)scene_morph() + accel(EN_K1, s, 127));
+    else if (k == 1u)
+        perf_k[0] = (int8_t)clamp(perf_k[0] + accel(EN_K1 + 1u, s, 200), -100, 100);
+    else if (k == 2u)
+        perf_k[2] = (int8_t)clamp(perf_k[2] + accel(EN_K1 + 2u, s, 100), 0, 100);
+    else {
+        uint32_t e = perf_last();
+        if (e >= PF_NFX)
+            return;
+        perf_amount_set(e, (int32_t)perf_amount(e) + accel(EN_K1 + 3u, s, 100));
+    }
+    ui.hot_col = (uint8_t)k;
+    ui.hot_t = 40;
+}
 /* .. their LEDs: the filled slots' white keys, the sounding parts' black keys */
 static uint32_t global_leds(void)
 {
@@ -802,8 +824,10 @@ static void edit_param(uint32_t slot, int32_t steps)
         ev_knob(slot, steps);
         return;
     }
-    if (pg->graph == GR_SCENE)                         /* GLOBAL: its knobs come with the scenes plan's G.4 */
+    if (pg->graph == GR_SCENE) {                       /* GLOBAL (the scenes plan, section 3): K1 MORPH, K2 FILTER, K3 THROW, */
+        global_knob(slot, steps);                       /* K4 AMOUNT */
         return;
+    }
     if (chain_busy() && (pg->scope == SC_STEP || pg->graph == GR_STEPS ||
         0)) {
         ui_message("STOP TO EDIT"); return;

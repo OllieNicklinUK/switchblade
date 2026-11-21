@@ -681,6 +681,7 @@ static void home_cards(void)
 
 #include "ui_rack.c"                                    /* V2: HOME is the rack */
 #include "ui_rows.c"                                    /* V2: the value pages as rows */
+#include "ui_global.c"                                  /* V2: GLOBAL, the scenes (the scenes plan G.4) */
 
 static void draw_home_big(void)
 {

@@ -99,6 +99,22 @@ static volatile uint8_t perf_latch_on;   /* main: MENU > FX LATCH ON (#40): a ke
 static volatile uint32_t perf_latched;   /* ISR: the effects latched (FX LATCH; main clears it: OCT-, the menu) */
 static volatile uint32_t perf_act;    /* ISR: .. running (a 1/16 one from its start on) */
 static uint32_t perf_ord[PF_N], perf_seq;   /* press order: the last pressed buffer effect plays */
+/* GLOBAL's KNOB 4, AMOUNT (the scenes plan, section 5): the main control of the effect pressed last of those held or
+ * latched, 0..100 %, kept per effect for the session (main loop; G.5 gives each effect its use) */
+#define PF_AMT_DEF 70
+static uint8_t perf_amt[PF_N];
+static uint32_t perf_last(void)               /* the active effect: the last pressed of those held or latched, PF_N none */
+{
+    uint32_t e, best = PF_N, bo = 0, m = perf_held | perf_latched;
+    for (e = 0; e < PF_NFX; e++)
+        if (((m >> e) & 1u) && perf_ord[e] >= bo) {
+            bo = perf_ord[e];
+            best = e;
+        }
+    return best;
+}
+static uint32_t perf_amount(uint32_t e) { return e < PF_NFX ? (perf_amt[e] ? perf_amt[e] - 1u : PF_AMT_DEF) : 0u; }
+static void perf_amount_set(uint32_t e, int32_t v) { if (e < PF_NFX) perf_amt[e] = (uint8_t)(clamp(v, 0, 100) + 1); }
 
 /* the ZDF state-variable filter at cutoff index i (30 Hz * 2^(i / 7), 0..63: up to 15.4 kHz), k = 1:
  * a1 a2 a3 in Q14 (tools: g = tan(pi fc / fs), a1 = 1 / (1 + g (g + k)), a2 = g a1, a3 = g a2) */
