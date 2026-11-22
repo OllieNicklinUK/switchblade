@@ -203,6 +203,8 @@ static volatile uint8_t scn_arm;               /* main: 1 at the end of the loop
 static volatile uint8_t scn_due;               /* ISR: 1 the end came, the tracks wait; main: 2 applied, go on */
 static uint32_t scn_carry;                     /* ISR: samples since the end */
 static uint32_t seq_top_carry;                 /* ISR: where a track's step 1 starts at its top (0; a scene's carry) */
+static volatile uint8_t scn_clk;               /* main (scene.c): the longest track (scn_clock), whose loops count */
+static volatile uint32_t scn_loops;            /* ISR: its loops begun (its step 1 entered), for scene song (rev 7) */
 static void rec_note(track_t *t, uint32_t note, uint32_t vel);
 static void rec_release(track_t *t, uint32_t note);
 static int rec_on(const track_t *t) { return ((song.rec >> trk_index(t)) & 1u) && song.playing; }
@@ -631,6 +633,46 @@ static __attribute__((noinline)) void perf_key_press(uint32_t k, int down)
     perf_press(e, 0);
 }
 
+/* GLOBAL (rev 7): a white key holds its effect while down, whatever FX LATCH says (perform.c perf_hold); the main loop
+ * makes a short press a latch (ui_input.c global_keys). kb_glob: the keys this way down */
+static uint32_t kb_glob;
+static __attribute__((noinline)) void perf_key_hold(uint32_t k, int down)
+{
+    uint32_t e, j;
+    if (down) {
+        e = perf_key(k);
+        kb_fx[k] = (uint8_t)(e + 1u);
+        perf_hold(e, 1);
+        return;
+    }
+    if (!kb_fx[k])
+        return;
+    e = kb_fx[k] - 1u;
+    kb_fx[k] = 0;
+    for (j = 0; j < 27u; j++)
+        if (kb_fx[j] == e + 1u)
+            return;
+    perf_hold(e, 0);
+}
+
+/* .. a key's edge on GLOBAL (noinline: the ISR's key loop keeps its size, target_budget.py): 1 = taken */
+static __attribute__((noinline)) int kb_global(uint32_t k, int down)
+{
+    if (down) {
+        if (key_black(k))
+            return 0;
+        kb_note[k] = KB_SILENT;
+        kb_glob |= 1u << k;
+        perf_key_hold(k, 1);
+        return 1;
+    }
+    if (!((kb_glob >> k) & 1u))
+        return 0;
+    kb_glob &= ~(1u << k);
+    perf_key_hold(k, 0);
+    return 1;
+}
+
 /* the map changed (ui_layer.c: PRESETS with a key held, EDIT, a settings load): a white key held takes its new
  * effect at once (the old one let go); FX LATCH: a latched effect of the key's becomes the new one */
 static __attribute__((noinline)) void perf_key_remap(void)
@@ -733,6 +775,8 @@ static void keyboard_block(void)
                 kb_note[k] = KB_SILENT;
                 continue;
             }
+            if (!lay && song.grid == 3u && kb_global(k, 1))   /* GLOBAL (rev 7): a white key holds its effect */
+                continue;
             if (lay) {                            /* a layer's button held (or locked): the key is the layer's */
                 kb_note[k] = KB_SILENT;           /* (ui_layer.c), with FX an effect (perform.c) */
                 kb_layer |= 1u << k;
@@ -756,6 +800,8 @@ static void keyboard_block(void)
                 perf_key_press(k, 0);
                 continue;
             }
+            if (kb_glob && kb_global(k, 0))
+                continue;
             if (kb_note[k] == KB_SILENT)
                 continue;
             key_off(k, &trk[kb_trk[k] % NTRK]);
@@ -1130,8 +1176,11 @@ static __attribute__((noinline)) void seq_nd_start(track_t *t, uint32_t period, 
  * recorded note held ties into it (not inlined: once a step, off the audio ISR's loop) */
 static __attribute__((noinline)) void seq_enter(track_t *t, uint32_t top, uint32_t len)
 {
-    if (!t->seq_idx)
+    if (!t->seq_idx) {
         t->cond_loop = (uint8_t)(top || t->cond_loop + 1u >= COND_LOOPS ? 0u : t->cond_loop + 1u);
+        if ((uint32_t)(t - trk) == scn_clk)
+            scn_loops++;                            /* (rev 7: scene song counts the longest track's loops) */
+    }
     rec_hold(t, t->seq_idx, len);
 }
 

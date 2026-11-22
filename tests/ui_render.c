@@ -824,9 +824,9 @@ static void setup(int s)
     case S_PHRASES: go_page(GR_PATS); break;
     case S_PROJECT: song.playing = 0; project_save(1); song.g[G_SLOT] = 2; go_page(GR_SLOTS); ui.act = 4; break;
     case S_TOOLS: go_page(GR_TOOLS); ui.act = 1; break;
-    case S_GLOBAL: song.playing = 0; scene_boot(); go_page(GR_SCENE); break;   /* GLOBAL, an empty bank */
-    /* GLOBAL (the scenes plan G.4): slots 1, 2, 3, 5, 9, 16 filled with different machines, scene 2 now, 9 queued
-     * (playing; its edge lit), 16 saved while playing (the dot); FX: REPEAT 1/16 held, the LPF latched, FILTER turned */
+    case S_GLOBAL: song.playing = 0; scene_boot(); go_page(GR_SCENE); break;   /* GLOBAL, an empty bank (SAVE HERE) */
+    /* GLOBAL (the scenes plan G.4, rev 7): slots 1, 2, 3, 5, 9, 16 filled with different machines (2 X2, 5 X4), scene 2
+     * now, 9 queued and highlighted, GLIDE on (playing; its edge lit), 16 saved while playing (the dot); FX: REPEAT 1/16 held, the LPF latched, FILTER turned */
     case S_GLOBAL_PLAY: case S_GLOBAL_FX: {
         static const uint8_t SL[6] = {0, 1, 2, 4, 8, 15};
         uint32_t i, k;
@@ -837,11 +837,15 @@ static void setup(int s)
                 set_engine_of(&trk[k], (i * 3u + k * (i + 1u)) % NENGINES);
             scene_save(SL[i]);
         }
+        scn_set_loops(1, 2); scn_set_loops(4, 4);          /* (rev 7: scene song loops, X2 X4 in the corners) */
         scene_recall(1);
+        scn.hl = 1;
         if (s == S_GLOBAL_PLAY) {
             fm1_ms = 250u * (2u * (fm1_ms / 500u) + 1u) + 10u;   /* (the blink's lit half) */
             song.playing = 1;
             scene_recall(8);
+            scn.hl = 8;                                 /* (KNOB 1 on the queued one: the chrome frame) */
+            scn.glide = 1;
             scn.dirty |= 1u << 15;
         } else {
             perf_held |= 1u << PF_R16;

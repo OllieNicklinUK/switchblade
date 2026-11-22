@@ -58,16 +58,21 @@ cd build/v0.3-site && py -3 -m http.server 8000      # then http://localhost:800
 - **Screen rule:** every screen except EDIT works on its own keys and four knobs. No menus, dialogs or hidden modes.
 - **GLO** opens **GLOBAL** (`GR_SCENE`). SONG is removed: `song_chain.c` stays in the tree but out of the build, and
   `chain_busy()` is a 0 stub. FOR4 projects keep their chain bytes, so old projects load. Editor command 33 refuses.
-- **GLOBAL's keys** (`ui_input.c global_keys`) play no notes (`song.grid` 3):
-  - a white key recalls slot 1..16;
-  - **OCT+ held is SHIFT**: OCT+ + a white key saves (an empty slot at once, a full one after the key is held 1 s);
-  - OCT+ + a **short** press of a filled slot picks MORPH's target (G.6);
-  - black keys 1..4 mute parts 1..4, black 5 (D#4) is PREV, black 6 (F#4) is MUTATE, black 7 (G#4) is NEXT.
-- **The screen** (`ui_global.c`, G.4, rack style): the 4×4 slots (each scene's machines as coloured squares; now lit,
-  queued blinking amber, MORPH's target half-lit, saved-while-playing dotted), a status line, 16 effect chips (the FX
-  key map: held lit, latched outlined, KNOB 4's dotted; SHIFT + KNOB 4 shows GATE's pattern), the rack's knob panel.
-- **Knobs on GLOBAL:** K1 MORPH, K2 FILTER and K3 THROW (the FX layer's macros, kept like FX LATCH), K4 AMOUNT (the main
-  control of the effect pressed last; SHIFT + K4 with GATE on steps its 16 patterns).
+- **GLOBAL's controls are rev 7** (plan `D:\Switchblade\2026-11-22-global-controls.md`; `ui_input.c global_keys`,
+  `global_knob`, `global_glo`). The keys play no notes (`song.grid` 3). **GLO is the modifier on GLOBAL** (OCT+ is not
+  SHIFT any more):
+  - white keys are the effects of the FX key map: a tap (< 250 ms) latches / un-latches, a hold plays while held; on
+    GLOBAL every effect starts on the next 1/16;
+  - black keys: 1..4 mute parts 1..4, 5 PREV, 6 MUTATE, 7 NEXT, 8 FILL held, 9 RESTART, 10 RANDOM, 11 GLIDE;
+  - KNOB 1 moves the highlight (stopped: loads once still 300 ms; playing: queued to the loop end, back on the scene now
+    cancels; GLO + KNOB 1 at once); K2 FILTER, K3 THROW, K4 AMOUNT (GLO + K4 with GATE on: its 16 patterns);
+    PRESETS is MORPH toward the highlight; ALGORITHM the highlighted slot's loops (x1..x16, for scene song);
+  - GLO + SAVE saves into the highlight (empty at once, full with SAVE held 1 s); a GLO tap turns every effect and macro
+    off; GLO + SELECT the tempo; GLO + PLAY scene song (each scene its loops, then the next filled slot; STOP ends it).
+- **The screen** (`ui_global.c`, G.4, rack style): the 4x4 slots (each scene's machines as coloured squares; the
+  highlight a chrome frame, now lit, queued blinking amber with its progress bar, SAVE HERE on an empty highlight, the
+  loops X2.. in the corner, saved-while-playing dotted), a status line (SCENE / SONG nn l/n, GLIDE, a knob turned or
+  NEXT), 16 effect chips (held lit, latched outlined, KNOB 4's dotted), the rack's knob panel.
 - **Effects** (`perform.c`, G.5): the default FX map on every screen is R16 R32 REV GLCH | LPF HPF BILD DOWN | TAPE FRZ
   GATE PUMP | ECHO RVTH RAND CRSH (REPEAT 1/8, OCT UP/DN, FLANGER, PHASER left it; the map can still place them).
   GLITCH (a move a 1/16 at AMOUNT %), BUILD (HPF to ~1.2 kHz, reverb to full, up to +2 semitones over a bar; let go at
@@ -76,7 +81,7 @@ cd build/v0.3-site && py -3 -m http.server 8000      # then http://localhost:800
   perf_rnd`; RES and ENV have no modulation path), the CRUSH key. Each restores what it changed when let go.
 - **G.6:** MORPH glides the parts' four knobs and LEVEL toward the target (another machine swaps at the middle behind a
   level dip; 0 restores the base exactly); MUTATE nudges CUT RES ENV (PREV undoes it); a scene stores its latched
-  effects (chain row 14) and brings them back.
+  effects (chain row 14 slots 0..1 as key bits; slot 2 its loops) and brings them back.
 - **Scenes** (`firmware/src/scene.c`, included at the end of `project.c`):
   - one bank of 16 for the device, each a FOR4 image (every parameter, machine, preset, steps, automation), with the
     TRANCE GATE pattern in chain row 15;

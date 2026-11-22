@@ -178,6 +178,7 @@ static struct {
     int32_t efb;                       /* ECHO THROW: the delay's feedback while held at least this, Q15 (fx.c; 0: THR_FB) */
     uint8_t rnd;                       /* RANDOMISE: offsets set (voice.c perf_rnd) */
     int32_t lvl;                       /* the buffer effect's level this block, Q15 (its AMOUNT x KNOB 4 DEPTH) */
+    uint32_t lprev;                    /* (rev 7) perf_latched at the last block: an un-latch waits for the 1/16 */
 } pf = {.src = PF_N, .next = PF_N, .lc = PF_TOP, .mg = {32768, 32768, 32768, 32768}, .lvl = 32768};
 /* TRANCE GATE's pattern, a bit a 1/16 (bit 0 the bar's first; 1 open): the scene's (scene.c, main) */
 static volatile uint16_t perf_gpat = 0xDB5Du;
@@ -242,6 +243,20 @@ static void perf_press(uint32_t e, int down)
         perf_held &= ~PF_BIT(e);
     }
 }
+
+/* GLOBAL's white keys (rev 7, seq.c perf_key_hold): held while down, FX LATCH or not (a tap's latch: the main loop) */
+static void perf_hold(uint32_t e, int down)
+{
+    if (e >= PF_N)
+        return;
+    if (down) {
+        perf_held |= PF_BIT(e);
+        perf_ord[e] = ++perf_seq;
+    } else
+        perf_held &= ~PF_BIT(e);
+}
+/* main: GLOBAL is up (rev 7): every effect starts, and a latch ends, on the next 1/16 (a hold's release: at once) */
+static volatile uint8_t perf_qall;
 
 static void perf_start(void) { pf.ph = 0; pf.sync = 1; }      /* seq_start: a 1/16 starts with the transport */
 
@@ -371,6 +386,7 @@ static __attribute__((noinline)) int perf_begin(uint32_t n)
         pf.ph += n;
         pf.sync = 0;
         perf_act = 0;
+        pf.lprev = perf_latched;
         return 0;
     }
     pf.P = beat_samples() >> 2;
@@ -381,10 +397,16 @@ static __attribute__((noinline)) int perf_begin(uint32_t n)
     ph0 = pf.ph % pf.P;                             /* the 1/16 in this block (n: none) */
     bnd = ph0 ? (pf.P - ph0 < n ? pf.P - ph0 : n) : 0u;
     pf.ph += n;
-    pf.act &= held;                                 /* let go: at once */
-    pf.act |= held & ~PF_Q;
-    pf.act0 = pf.act;
-    q = held & PF_Q & ~pf.act;
+    {   /* let go: at once; GLOBAL (rev 7): an un-latch on the next 1/16, every start on it too */
+        uint32_t gone = pf.act & ~held, qm = perf_qall ? ~0u : PF_Q;
+        if (perf_qall && song.playing && bnd >= n)
+            gone &= ~pf.lprev;                      /* (latched last block: it waits for the 1/16) */
+        pf.act &= ~gone;
+        pf.act |= held & ~qm;
+        pf.act0 = pf.act;
+        q = held & qm & ~pf.act;
+    }
+    pf.lprev = perf_latched;
     pf.split = n;
     if (q && (!song.playing || bnd < n)) {
         pf.split = song.playing ? bnd : 0u;

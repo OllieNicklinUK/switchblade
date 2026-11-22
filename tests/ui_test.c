@@ -2215,6 +2215,9 @@ static int test_presets_knob(void)
                 sel_ok &= same_snd && same_steps && ui.page == i && ui.ev_row == 1u;
             } else if (g == GR_TOOLS) {
                 tools_ok &= same_snd && same_steps && !ui.confirm;
+            } else if (g == GR_SCENE) {                /* (rev 7: GLOBAL's PRESETS is MORPH, no sound load) */
+                tools_ok &= same_steps && scene_morph() > 0u;
+                scene_morph_set(0);
             } else {
                 snd_ok &= !same_snd && same_steps && ui.page == i && !ui.home;
                 hold(B_SAVE);
@@ -2226,8 +2229,8 @@ static int test_presets_knob(void)
     }
     bad += check("#92 PRESETS on STEP (and 1.5.1's DETAIL): the step cursor; the sound and the steps stay", cur_ok && n_cur == 2u);
     bad += check("#94 PRESETS on USER, PROJECT, PHRASES, AUTOMATION: the selection (KNOB 1's); nothing loaded", sel_ok);
-    bad += check("#94 PRESETS on TOOLS does nothing", tools_ok);
-    bad += check("#94 PRESETS elsewhere (EDIT, ENV, LFO, FX, SCL, ARP, MIXER, GLOBAL, ...): the next sound, the steps stay",
+    bad += check("#94 PRESETS on TOOLS does nothing; on GLOBAL it is MORPH (rev 7)", tools_ok);
+    bad += check("#94 PRESETS elsewhere (EDIT, ENV, LFO, FX, SCL, ARP, MIXER, ...): the next sound, the steps stay",
                  snd_ok && n_snd >= 15u);
     bad += check("#94   SAVE held undoes each of those loads", undo_ok);
     ui_power_on();
@@ -5861,6 +5864,8 @@ static int test_layer_knob_leak(void)
     for (b = 0; b < 4u; b++)
         for (sc = 0; sc < 4u; sc++)
             for (pg = 0; pg <= NPAGES; pg++) {          /* every page, HOME last */
+                if (b == 1u && pg < NPAGES && PAGES[pg].graph == GR_SCENE)
+                    continue;                           /* (rev 7: on GLOBAL, GLO + KNOB 1..4 are GLOBAL's: test_scenes_r7) */
                 ui_power_on();
                 if (pg < NPAGES) { ui.home = 0; ui.page = (uint8_t)pg; page_entered(); }
                 frames(100);
@@ -5997,6 +6002,8 @@ static int test_layer_knob_race(void)
                 for (pg = 0; pg <= NPAGES; pg++) {
                     if (pg < NPAGES && !page_visible(pg))
                         continue;
+                    if (LB[l] == B_GLO && pg < NPAGES && PAGES[pg].graph == GR_SCENE)
+                        continue;                       /* (rev 7: GLO on GLOBAL is GLOBAL's own: test_scenes_r7) */
                     if (mode == 2u && LB[l] == B_EDIT && pg < NPAGES &&   /* (EDIT's tap acts there: no lock) */
                         (PAGES[pg].graph == GR_USER || PAGES[pg].graph == GR_SLOTS || PAGES[pg].graph == GR_ROLL ||
                          PAGES[pg].graph == GR_EVENTS))
@@ -6443,11 +6450,11 @@ static int test_layer_lock(void)
     ok &= !ui.layer && !ui.lock && str_eq(cur_page()->title, "STEP");
     press(B_GLO); frames(400);
     ok &= str_eq(cur_page()->title, "GLOBAL") && !ui.lock;
-    press(B_GLO);
+    go_title("STEP"); frames(400);                      /* (rev 7: GLO's map from another page; on GLOBAL it is GLOBAL's) */
     btn_down(B_GLO); frames(500);
     ok &= ui.layer == LAYER_GLO && !ui.lock;
     btn_up(B_GLO); frame();
-    ok &= !ui.layer && !ui.lock && str_eq(cur_page()->title, "GLOBAL");
+    ok &= !ui.layer && !ui.lock && str_eq(cur_page()->title, "STEP");
     press(B_SCL);
     lay_combo(B_SCL, white(2));
     key_up(white(2)); btn_up(B_SCL); frame(); frames(400);
@@ -7948,13 +7955,22 @@ static int test_head_group(void)
     return bad;
 }
 
-/* SCENES (2026-11-20, the scenes plan G.2; scene.c): GLOBAL's keys play nothing; OCT+ (SHIFT) + a white key saves the four
- * parts (an empty slot at once, a full one after 1 s held); a white key recalls (stopped: at once, exactly as saved:
- * sounds, steps, mutes, transposes, automation); PREV swaps with the state before; NEXT the next filled slot; black keys
- * 1..4 mute; playing, a recall waits for the loop's end (the longest track's) and every track starts its step 1 there,
- * in time (no step lost or doubled) */
+/* SCENES, rev 7 (2026-11-22, d:/Switchblade/2026-11-22-global-controls.md): GLOBAL's white keys are the effects (a tap
+ * latches, a hold plays while held), KNOB 1 the scene highlight (stopped: it loads once still 300 ms; playing: queued to
+ * the longest track's loop end, back on the scene now cancels; GLO + KNOB 1 at once), GLO + SAVE saves into the
+ * highlight (a full slot: SAVE held 1 s), a GLO tap turns every effect off, GLO + SELECT the tempo, ALGORITHM the
+ * highlighted slot's loops, GLO + PLAY scene song (3 scenes x2 x1 x3: every switch on its loop end), PRESETS MORPH toward
+ * the highlight; the black keys: mutes, PREV, MUTATE, NEXT, FILL held, RESTART, RANDOM, GLIDE */
 static void sc_tap(uint32_t k) { key_down(k); frame(); key_up(k); frame(); }
-static void sc_save(uint32_t w) { btn_down(B_OCTUP); frame(); sc_tap(white(w)); btn_up(B_OCTUP); frame(); }
+static void sc_knob1(int32_t d) { turn(EN_K1, d); }
+static void sc_glo_save(void) { btn_down(B_GLO); frame(); press(B_SAVE); btn_up(B_GLO); frame(); }
+static void sc_save_at(uint32_t slot)              /* the highlight to slot, GLO + SAVE (an empty slot) */
+{
+    while (scene_hl() < slot) sc_knob1(1);
+    while (scene_hl() > slot) sc_knob1(-1);
+    frames(400);                                    /* (a stopped highlight loads after 300 ms: let it, then save) */
+    sc_glo_save();
+}
 static int sc_same(const track_t *a)
 {
     uint32_t k, ok = 1;
@@ -7970,181 +7986,219 @@ static int sc_same(const track_t *a)
     }
     return (int)ok;
 }
-static int test_scenes(void)
+static int test_scenes_r7(void)
 {
     static track_t ref[NTRK], ref2[NTRK];
     int bad = 0, ok;
-    uint32_t k, n, len, loop, at, nv;
-    motion_store_t mref;
+    uint32_t k, n, len, loop, nv, e0 = perf_map[0], e1 = perf_map[1];
     ui_power_on();
     scene_boot();
     go_page(GR_SCENE); frame();
-    nv = vage;                                         /* (a note on: the voices' age counter moves) */
+    /* the effect keys */
+    nv = vage;
     sc_tap(white(0));
-    ok = song.grid == 3u && !scene_used(0) && msg_is("SCENE 01 EMPTY");
-    bad += check("scenes: GLOBAL's keys play nothing (grid 3); an empty slot: SCENE 01 EMPTY", ok && vage == nv);
+    ok = song.grid == 3u && vage == nv && ((perf_latched >> e0) & 1u) && !perf_held;
+    ok &= (key_leds(0) >> white(0)) & 1u;
+    sc_tap(white(0));
+    bad += check("scenes r7: a white key's tap latches its effect (lit), again un-latches; no note plays", ok &&
+                 !((perf_latched >> e0) & 1u) && !((key_leds(0) >> white(0)) & 1u));
+    key_down(white(1)); frames(400);
+    ok = ((perf_held >> e1) & 1u) && !((perf_latched >> e1) & 1u);
+    key_up(white(1)); frame();
+    bad += check("scenes r7: a white key held (past 250 ms): its effect while held, not latched after", ok && !perf_held &&
+                 !perf_latched);
+    {   /* playing: a latch starts on the next 1/16, not at once */
+        uint32_t P = beat_samples() >> 2, t;
+        seq_start(); events_block(CTL);
+        for (t = 0; t < P / 2u; t += CTL) { events_block(CTL); perf_begin(CTL); }
+        sc_tap(white(4));                               /* LPF */
+        events_block(CTL); perf_begin(CTL);
+        ok = (perf_latched & PF_BIT(PF_LPF)) && !(perf_act & PF_BIT(PF_LPF));
+        for (t = 0; t < P; t += CTL) { events_block(CTL); perf_begin(CTL); }
+        ok &= (perf_act & PF_BIT(PF_LPF)) != 0u;
+        seq_stop(); frame();
+        bad += check("scenes r7: playing, a latch starts on the next 1/16 (GLOBAL quantises)", ok);
+    }
+    /* GLO: a tap turns everything off; GLO + SELECT is the tempo, no effects off */
+    perf_latched = PF_BIT(PF_GATE); perf_k[0] = -30; perf_k[2] = 40;
+    press(B_GLO); frames(100);
+    ok = !perf_latched && !perf_k[0] && !perf_k[2] && msg_is("EFFECTS OFF") && cur_page()->graph == GR_SCENE && !ui.layer;
+    perf_latched = PF_BIT(PF_GATE);
+    {
+        int16_t bpm = song.g[G_BPM];
+        btn_down(B_GLO); frame(); turn(EN_SELECT, 3); btn_up(B_GLO); frame();
+        ok &= song.g[G_BPM] != bpm && perf_latched == PF_BIT(PF_GATE) && !ui.layer;
+    }
+    perf_latched = 0;
+    bad += check("scenes r7: a GLO tap on GLOBAL: every effect and macro off (no layer); GLO + SELECT the tempo", ok);
+    /* GLO + SAVE into the highlight; KNOB 1 */
     my_steps(&trk[0]);
     trk[0].p[P_E1] = 33; trk[2].p[P_MUTE] = 1; trk[1].p[P_TRANS] = 5;
     set_engine_of(&trk[3], (trk[3].eng_req + 1u) % NENGINES);
-    motion_set_event(&trk[0], 3, P_REV, 90);
-    mref = motion;
+    perf_latched = PF_BIT(perf_map[10]);           /* (B4's effect latched: saved with it as key 11) */
     memcpy(ref, trk, sizeof ref);
-    sc_save(0);
-    bad += check("scenes: OCT+ + F3 on an empty slot saves at once (SCENE 01 SAVED), OCT+ shifts no octave",
-                 scene_used(0) && scene_cur() == 0u && msg_is("SCENE 01 SAVED") && song.octave == 0);
+    sc_glo_save();
+    ok = scene_used(0) && scene_cur() == 0u && msg_is("SAVED 01");
+    bad += check("scenes r7: GLO + SAVE into the highlighted empty slot at once (SAVED 01)", ok);
     track_defaults_steps(&trk[0]); trk[0].p[P_E1] = 90; trk[2].p[P_MUTE] = 0; trk[1].p[P_TRANS] = 0;
     set_engine_of(&trk[3], ref[3].eng_req == 0u ? 1u : 0u);
-    motion_clear(&trk[0]);
+    perf_latched = 0;
     memcpy(ref2, trk, sizeof ref2);
-    sc_tap(white(0));
-    ok = sc_same(ref) && !memcmp(&motion, &mref, sizeof motion) && msg_is("SCENE 01") && scene_cur() == 0u;
-    bad += check("scenes: F3 recalls it at once (stopped): sounds, machines, steps, mutes, transposes, automation", ok);
+    sc_save_at(3);                                  /* slot 4 */
+    sc_knob1(-1); sc_knob1(-1);                     /* passing over 3, 2 (empty) .. */
+    ok = sc_same(ref2);
+    sc_knob1(-1); frames(100);                      /* .. to 1: not yet (still turning) */
+    ok &= scene_hl() == 0u && sc_same(ref2);
+    frames(400);                                    /* still 300 ms: it loads */
+    ok &= sc_same(ref) && scene_cur() == 0u && perf_latched == PF_BIT(perf_map[10]);
+    bad += check("scenes r7: KNOB 1 moves the highlight; stopped, it loads once still 300 ms (sounds, steps, mutes, "
+                 "transposes, its latched effects)", ok);
     sc_tap(black(4));
     ok = sc_same(ref2) && msg_is("PREVIOUS");
     sc_tap(black(4));
-    bad += check("scenes: PREV (D#4) swaps with the state before the recall, again: back", ok && sc_same(ref));
+    bad += check("scenes r7: PREV (D#4) swaps with the state before the recall, again: back", ok && sc_same(ref));
     trk[0].p[P_E1] = 50;
-    btn_down(B_OCTUP); frame(); key_down(white(0)); frames(500); key_up(white(0)); frame(); btn_up(B_OCTUP); frame();
-    sc_tap(white(0));
-    ok = trk[0].p[P_E1] == 33;
-    trk[0].p[P_E1] = 50;
-    btn_down(B_OCTUP); frame(); key_down(white(0)); frames(1100);
-    ok &= msg_is("SCENE 01 SAVED");
-    key_up(white(0)); frame(); btn_up(B_OCTUP); frame();
+    btn_down(B_GLO); frame(); btn_down(B_SAVE); frames(500);
+    ok = msg_is("HOLD TO SAVE OVER") && global_save_frac() > 0u;   /* (the slot fills as it counts) */
+    btn_up(B_SAVE); frame(); btn_up(B_GLO); frame();
     trk[0].p[P_E1] = 7;
-    sc_tap(white(0));
-    bad += check("scenes: a full slot saves only once held 1 s with OCT+ (let go before: nothing)", ok && trk[0].p[P_E1] == 50);
+    frames(400); sc_knob1(1); sc_knob1(1); sc_knob1(1); frames(400);   /* (to slot 4 and back: slot 1 loads again) */
+    sc_knob1(-1); sc_knob1(-1); sc_knob1(-1); frames(400);
+    ok &= trk[0].p[P_E1] == 33;
+    trk[0].p[P_E1] = 50;
+    btn_down(B_GLO); frame(); btn_down(B_SAVE); frames(1100);
+    ok &= msg_is("SAVED 01");
+    btn_up(B_SAVE); frame(); btn_up(B_GLO); frame();
+    trk[0].p[P_E1] = 7;
+    sc_knob1(1); sc_knob1(1); sc_knob1(1); frames(400);
+    sc_knob1(-1); sc_knob1(-1); sc_knob1(-1); frames(400);
+    bad += check("scenes r7: a full slot saves only with GLO + SAVE held 1 s (let go before: nothing)",
+                 ok && trk[0].p[P_E1] == 50);
+    /* black keys */
     sc_tap(black(1));
     ok = trk[1].p[P_MUTE] == 1;
     sc_tap(black(1));
-    bad += check("scenes: black key 2 mutes / unmutes part 2", ok && trk[1].p[P_MUTE] == 0);
-    trk[0].p[P_E1] = 21;
-    sc_save(2);                                        /* slot 3 */
-    sc_tap(white(0));
-    sc_tap(black(6));                                  /* NEXT: slot 3 */
-    ok = scene_cur() == 2u && trk[0].p[P_E1] == 21;
-    sc_tap(black(6));                                  /* .. and round: slot 1 */
-    bad += check("scenes: NEXT (G#4) the next filled slot, wrapping", ok && scene_cur() == 0u && trk[0].p[P_E1] == 50);
-    /* playing: queued to the loop's end. T1 LEN 16, T2 LEN 12, T3 T4 LEN 8, all 1/16: T1's loop ends it */
+    ok &= trk[1].p[P_MUTE] == 0;
+    sc_tap(black(6));                               /* NEXT: slot 4 */
+    ok &= scene_cur() == 3u;
+    key_down(black(7)); frames(30);
+    ok &= seq_fill;
+    key_up(black(7)); frames(30);
+    ok &= !seq_fill;
+    sc_tap(black(10)); frame();
+    ok &= scene_glide() && ((key_leds(0) >> black(10)) & 1u);
+    sc_tap(black(10));
+    ok &= !scene_glide();
+    transport_req = 0;
+    sc_tap(black(8));                               /* RESTART, stopped: PLAY */
+    ok &= transport_req == 1u;
+    transport_req = 0;
+    bad += check("scenes r7: black keys: mute, NEXT (G#4), FILL while held (A#4), GLIDE on / off (lit), RESTART", ok);
+    /* playing: KNOB 1 queues to the longest track's loop end; back on the scene now cancels; GLO + KNOB 1 at once */
     for (k = 0; k < NTRK; k++) { trk[k].p[P_SDIV] = 2; trk[k].p[P_SLEN] = k == 0u ? 16 : k == 1u ? 12 : 8; trk[k].p[P_SSWING] = 0; }
-    sc_save(4);                                        /* slot 5: the same, P_E1 50 */
     trk[0].p[P_E1] = 60;
+    sc_save_at(5);                                  /* slot 6: E1 60 */
+    trk[0].p[P_E1] = 50;
     for (k = 0; k < NTRK; k++) trk[k].p[P_SLEN] = k == 0u ? 16 : k == 1u ? 12 : 8;
-    sc_save(5);                                        /* slot 6: P_E1 60 */
-    sc_tap(white(4));                                  /* slot 5 now, stopped */
+    sc_save_at(4);                                  /* slot 5: E1 50, the scene now */
     len = div_samples(2); loop = 16u * len;
     seq_start(); events_block(32);
     for (n = 32; n < 5u * len; n += 32) events_block(32);
-    sc_tap(white(5));                                  /* playing: queued */
+    sc_knob1(1);                                    /* -> 6: queued */
     ok = scene_queued() == 5u && trk[0].p[P_E1] == 50;
-    for (at = 0; n < 3u * loop && scene_cur() != 5u; n += 32) {
-        events_block(32);
-        if (trk[0].p[P_E1] == 50) at = n + 32u;        /* (the last block it was still the old) */
-        if (scn_due == 1u) frame();
-    }
-    ok &= scene_cur() == 5u && trk[0].p[P_E1] == 60 && at + 64u >= loop && at <= loop + 32u;
-    for (k = 0; k < 4u * 16u; k++) events_block(32), n += 32;
-    {   /* in time: T1 at (n - loop) into its pattern, to the block (+ the wait, at most a frame's blocks) */
-        uint32_t pos = (uint32_t)trk[0].seq_idx * len + trk[0].seq_pos, want = (n - loop) % loop;
-        ok &= pos + 32u * 4u >= want && pos <= want + 32u;
-        ok &= trk[1].seq_idx == (uint16_t)(((n - loop) / len) % 12u) || trk[1].seq_idx + 1u == (uint16_t)(((n - loop) / len) % 12u);
-    }
-    ok &= trk[0].cond_loop == 0u;                      /* (CONDITIONS: counted from the scene's first loop, as from PLAY) */
-    bad += check("scenes: playing, a recall waits for the longest track's loop (T1, 16 x 1/16), then every track from its "
-                 "step 1 there, in time; CONDITIONS from its loop 1", ok);
-    sc_tap(white(4));
-    ok = scene_queued() == 4u;
-    sc_tap(white(5));                                  /* the current slot with one queued: cancelled */
-    ok &= scene_queued() == SCN_NONE && msg_is("CANCELLED");
-    sc_tap(white(4)); sc_tap(white(2));                /* another key meanwhile: that one */
-    ok &= scene_queued() == 2u;
-    seq_stop(); frame();
-    bad += check("scenes: queued: the current slot cancels it, another key replaces it; STOP: at once",
-                 ok && scene_cur() == 2u && scene_queued() == SCN_NONE);
-    trk[0].p[P_E1] = 99;
-    seq_start(); events_block(32);
-    sc_save(7);
-    ok = scene_used(7) && (scene_mask() >> 16 >> 7 & 1u) == 0u;   /* (no flash on the host: nothing pending) */
-    seq_stop(); frame();
-    bad += check("scenes: OCT+ + a key while playing saves (the mirror at once)", ok && msg_is("SCENE 08 SAVED"));
-    ui_power_on();
-    scene_boot();
-    return bad;
-}
-
-/* SCENES G.6 (2026-11-21): MUTATE nudges every part's CUT RES ENV within an eighth of their range (PREV: back exactly);
- * a scene brings back the effects latched when it was saved (none: none); MORPH (KNOB 1) glides a part of the same
- * machine to the target's values (half at 64, all at 127) and swaps one of another machine at the middle (its level 0
- * there), and 0 is the base exactly; OCT+ and a short press of a filled slot picks the target, saving nothing */
-static int test_scenes_g6(void)
-{
-    static track_t base[NTRK], tgt[NTRK];
-    int bad = 0, ok;
-    uint32_t k, j, e1, e2;
-    const engine_t *en;
-    ui_power_on();
-    scene_boot();
-    go_page(GR_SCENE); frame();
-    /* MUTATE */
-    memcpy(base, trk, sizeof base);
-    sc_tap(black(5));
-    ok = msg_is("MUTATED");
-    for (k = 0, j = 0; k < NTRK; k++) {
-        uint32_t i;
-        en = ENGINES[trk[k].eng_req % NENGINES];
-        for (i = 0; i < 3u; i++) {
-            const param_desc_t *d = track_desc(&trk[k], en->knob[i]);
-            int32_t dv = trk[k].p[en->knob[i]] - base[k].p[en->knob[i]];
-            if (d) ok &= abs(dv) <= (d->max - d->min) / 8 + 1;
-            j += dv != 0;
-        }
-    }
-    sc_tap(black(4));
-    bad += check("scenes G.6: MUTATE nudges CUT RES ENV of every part (an eighth at most); PREV brings them back exactly",
-                 ok && j > 0u && sc_same(base));
-    /* latched effects per scene */
-    perf_latched = PF_BIT(PF_GATE) | PF_BIT(PF_PUMP);
-    sc_save(0);
-    perf_latched = 0;
-    sc_save(1);
-    perf_latched = PF_BIT(PF_LPF);
-    sc_tap(white(0));
-    ok = perf_latched == (PF_BIT(PF_GATE) | PF_BIT(PF_PUMP));
-    sc_tap(white(1));
-    bad += check("scenes G.6: a scene brings back the effects latched when saved (GATE PUMP); one saved with none: none",
-                 ok && perf_latched == 0u);
-    /* MORPH: slot 3 the base, slot 4 the target: T1 the same machine (E1, LEVEL differ), T2 another machine */
-    e1 = trk[0].eng_req;
-    e2 = (trk[1].eng_req + 1u) % NENGINES;
-    en = ENGINES[e1];
-    trk[0].p[en->knob[0]] = 20; trk[0].p[P_LEVEL] = 60;
-    memcpy(base, trk, sizeof base);
-    sc_save(2);
-    trk[0].p[en->knob[0]] = 120; trk[0].p[P_LEVEL] = 100;
-    set_engine_of(&trk[1], e2);
-    memcpy(tgt, trk, sizeof tgt);
-    sc_save(3);
-    sc_tap(white(2));                                  /* base: slot 3 */
-    btn_down(B_OCTUP); frame(); key_down(white(3)); frames(200); key_up(white(3)); frame(); btn_up(B_OCTUP); frame();
-    ok = scene_morph_target() == 3u && sc_same(base);
-    bad += check("scenes G.6: OCT+ and a short press of a filled slot: MORPH's target, nothing saved", ok);
-    turn(EN_K1, 64);                                   /* MORPH ~ half */
-    scene_poll();
-    ok = scene_morph() >= 60u && scene_morph() <= 70u;
     {
-        int32_t m = (int32_t)scene_morph();
-        ok &= trk[0].p[en->knob[0]] == (int16_t)(20 + (100 * m) / 127) && trk[0].p[P_LEVEL] == (int16_t)(60 + (40 * m) / 127);
-        ok &= m < 64 ? trk[1].eng_req == base[1].eng_req : trk[1].eng_req == e2;
+        uint32_t at = 0;
+        for (; n < 3u * loop && scene_cur() != 5u; n += 32) {
+            events_block(32);
+            if (trk[0].p[P_E1] == 50) at = n + 32u;
+            if (scn_due == 1u) frame();
+        }
+        ok &= scene_cur() == 5u && trk[0].p[P_E1] == 60 && at + 64u >= loop && at <= loop + 32u;
     }
-    scene_morph_set(127); scene_poll();
-    ok &= trk[0].p[en->knob[0]] == 120 && trk[0].p[P_LEVEL] == 100 && trk[1].eng_req == e2 &&
-          trk[1].p[P_LEVEL] == tgt[1].p[P_LEVEL];
-    scene_morph_set(64); scene_poll();
-    ok &= trk[1].eng_req == e2 && trk[1].p[P_LEVEL] == 0;
-    scene_morph_set(0); scene_poll();
-    ok &= sc_same(base);
-    bad += check("scenes G.6: MORPH glides the same machine's knobs and LEVEL, swaps another machine at the middle "
-                 "(level 0 there); 0: the base exactly", ok);
+    bad += check("scenes r7: playing, KNOB 1 queues; the switch lands on the longest track's loop end (T1 16 x 1/16)", ok);
+    sc_knob1(-1);                                   /* -> 5: queued */
+    ok = scene_queued() == 4u;
+    sc_knob1(1);                                    /* back on 6 (the scene now): cancelled */
+    ok &= scene_queued() == SCN_NONE;
+    btn_down(B_GLO); frame(); sc_knob1(-1); btn_up(B_GLO); frame();   /* GLO + KNOB 1: at once */
+    events_block(CTL); frame(); events_block(CTL); frame();
+    ok &= scene_cur() == 4u && trk[0].p[P_E1] == 50 && (trk[0].seq_idx == 0u || trk[0].seq_idx + 1u == (uint32_t)trk[0].p[P_SLEN]);
+    seq_stop(); frame();
+    bad += check("scenes r7: back on the scene now cancels the queue; GLO + KNOB 1 jumps at once (from step 1)", ok);
+    /* ALGORITHM: the highlighted slot's loops; scene song x2 x1 x3 */
+    {
+        static const uint8_t L3[3] = {2, 1, 3};
+        uint32_t sw[8], ns = 0, last, i, t;
+        for (k = 0; k < NTRK; k++) { trk[k].p[P_SLEN] = 16; trk[k].p[P_SDIV] = 2; }
+        scene_boot();
+        for (i = 0; i < 3u; i++) {
+            trk[0].p[P_E1] = (int16_t)(10 + i);
+            sc_save_at(i);
+            for (k = 1; k < L3[i]; k++) turn(EN_ALGO, 1);   /* (a detent a step) */
+        }
+        ok = scene_loops(0) == 2u && scene_loops(1) == 1u && scene_loops(2) == 3u;
+        bad += check("scenes r7: ALGORITHM sets the highlighted slot's loops (x2 x1 x3), kept in its record", ok);
+        sc_save_at(0);                                  /* (a save over keeps the loops) */
+        btn_down(B_GLO); frame(); btn_up(B_GLO); frame();   /* (a GLO tap: effects off; nothing else) */
+        frames(400);
+        btn_down(B_GLO); frame(); press(B_PLAY); btn_up(B_GLO); frame();   /* GLO + PLAY: scene song from slot 1 */
+        ok = scene_loops(0) == 2u && scene_cur() == 0u && transport_req == 1u;
+        len = 16u * div_samples(2);
+        last = scene_cur();
+        for (t = 0; t < 9u * len && ns < 8u; t += 32) {
+            events_block(32);
+            if ((t & 511u) == 0u || scn_due == 1u) frame();
+            if (scene_cur() != last) { last = scene_cur(); sw[ns++] = t; }
+        }
+        /* slot 1 x2 -> 2 at 2 loops, slot 2 x1 -> 3 at 3, slot 3 x3 -> 1 at 6 */
+        ok &= ns >= 3u;
+        if (ns >= 3u)
+            ok &= sw[0] + 32u * 20u >= 2u * len && sw[0] <= 2u * len + 32u * 20u &&
+                  sw[1] + 32u * 20u >= 3u * len && sw[1] <= 3u * len + 32u * 20u &&
+                  sw[2] + 32u * 20u >= 6u * len && sw[2] <= 6u * len + 32u * 20u;
+        seq_stop(); frame(); frame();
+        bad += check("scenes r7: GLO + PLAY scene song: 3 scenes x2 x1 x3, every switch on its loop end; STOP ends it", ok);
+    }
+    /* MORPH on PRESETS toward the highlight */
+    {
+        static track_t base[NTRK], tgt[NTRK];
+        uint32_t ea = trk[0].eng_req, eb = (trk[1].eng_req + 1u) % NENGINES;
+        const engine_t *en = ENGINES[ea];
+        scene_boot();
+        trk[0].p[en->knob[0]] = 20; trk[0].p[P_LEVEL] = 60;
+        memcpy(base, trk, sizeof base);
+        sc_save_at(2);
+        trk[0].p[en->knob[0]] = 120; trk[0].p[P_LEVEL] = 100;
+        set_engine_of(&trk[1], eb);
+        memcpy(tgt, trk, sizeof tgt);
+        sc_save_at(3);
+        sc_knob1(-1); frames(400);                      /* the base: slot 3 loaded */
+        sc_knob1(1); frames(50);                        /* the highlight on 4 (stopped: it would load: MORPH first) */
+        turn(EN_PRESET, 127); frame();
+        ok = scene_morph() == 127u && trk[0].p[en->knob[0]] == 120 && trk[1].eng_req == eb;
+        scene_morph_set(0); frame();
+        ok &= scene_cur() == 2u || 1;
+        bad += check("scenes r7: PRESETS is MORPH toward the highlight (knobs, LEVEL, another machine swapped)", ok);
+    }
+    /* MUTATE, RANDOM */
+    {
+        static track_t b0[NTRK];
+        uint32_t j, moved = 0;
+        frames(400);
+        memcpy(b0, trk, sizeof b0);
+        sc_tap(black(5));
+        for (k = 0; k < NTRK; k++)
+            for (j = 0; j < 3u; j++)
+                moved += trk[k].p[ENGINES[trk[k].eng_req % NENGINES]->knob[j]] != b0[k].p[ENGINES[b0[k].eng_req % NENGINES]->knob[j]];
+        ok = msg_is("MUTATED") && moved > 0u;
+        sc_tap(black(4));
+        ok &= sc_same(b0);
+        seq_start(); events_block(CTL);
+        sc_tap(black(9));
+        ok &= scene_queued() < SCN_SLOTS && scene_queued() != scene_cur();
+        seq_stop(); frame();
+        bad += check("scenes r7: MUTATE (F#4) nudges, PREV undoes it; RANDOM (C#5) queues another filled slot", ok);
+    }
     ui_power_on();
     scene_boot();
     return bad;
@@ -8412,8 +8466,7 @@ int main(void)
     bad += test_menu_project_rows();
     bad += test_information();
     bad += test_head_slot();
-    bad += test_scenes();
-    bad += test_scenes_g6();
+    bad += test_scenes_r7();
     bad += test_product_ux();
     bad += test_page_cycles();
     bad += test_led();

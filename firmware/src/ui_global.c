@@ -6,7 +6,7 @@
  *   24  the scene grid, 120 px: a steel faceplate in the rack's ears, 4 x 4 recessed slots (scenes 1..16, the white keys
  *       F3 .. G5 in order), then the status line: the scene now, the one queued ("NEXT 08", blinking) or the knob turned
  *  144  the effect chips, 48 px: 2 x 8, one per white key in key order (the FX layer's key map), 4 letters each
- *  192  the knob panel, 48 px (ui_rack.c rk_panel): KNOB 1 MORPH, 2 FILTER, 3 THROW, 4 AMOUNT
+ *  192  the knob panel, 48 px (ui_rack.c rk_panel): KNOB 1 the scene, 2 FILTER, 3 THROW, 4 AMOUNT (rev 7)
  *
  * A slot: its number; filled, four little squares in the four parts' machine colours (that scene's machines) and the
  * number lit; empty, dim. The scene now: a lit edge; queued: an amber edge, blinking; MORPH's target: a half-lit edge;
@@ -38,27 +38,36 @@ static void gl_num(char *b, uint32_t n) { b[0] = (char)('0' + n / 10u); b[1] = (
 /* the chips' labels: the FX layer's effects (perform.c PF_*), 4 letters at most (D's glyphs) */
 static const char *const GL_CHIP[PF_NFX] = {"R8", "R16", "R32", "REV", "LPF", "HPF", "TAPE", "FRZ", "OCT+", "OCT-", "FLNG",
                                             "PHSR", "RVTH", "ECHO", "GLCH", "BILD", "DOWN", "GATE", "PUMP", "RAND", "CRSH"};
-static const char *const GL_KNOB[4] = {"MORPH", "FILTER", "THROW", "AMOUNT"};
 
-/* the status line's right-hand text: a knob just turned (its name and value), else the queued scene; 0 none */
+/* the status line's right-hand text (rev 7): a knob just turned (KNOB 4 "AMT GATE 72", PRESETS "MORPH 40 09", FILTER,
+ * THROW), else the queued scene ("NEXT 09", blinking); 0 none */
+static uint32_t global_save_frac(void);                 /* (ui_input.c: GLO + SAVE over a full slot, how far) */
 static int gl_status(char *s, uint16_t *col)
 {
     uint32_t q = scene_queued();
-    if (ui.hot_t && ui.hot_col < 4u) {
-        int32_t v = ui.hot_col == 0u ? (int32_t)scene_morph() * 100 / 127 : ui.hot_col == 1u ? perf_k[0] :
-                    ui.hot_col == 2u ? perf_k[2] : (int32_t)perf_amount(perf_last());
-        str_cpy(s, GL_KNOB[ui.hot_col], 24);
-        if (ui.hot_col == 3u) {
-            uint32_t e = perf_last();
-            str_cpy(s + str_len(s), " ", 24 - str_len(s));
-            str_cpy(s + str_len(s), e < PF_NFX ? GL_CHIP[e] : "NONE", 24 - str_len(s));
+    *col = RK_GLOW[rk_eng(TSEL)];
+    if (ui.hot_t && ui.hot_col == 3u) {
+        uint32_t e = perf_last();
+        str_cpy(s, "AMT ", 24);
+        if (e >= PF_NFX) {
+            str_cpy(s + 4, "NONE", 20);
+            return 1;
         }
+        str_cpy(s + 4, GL_CHIP[e], 20);
         str_cpy(s + str_len(s), " ", 24 - str_len(s));
-        if (ui.hot_col == 3u && perf_last() >= PF_NFX)
-            s[str_len(s) - 1u] = 0;
-        else
-            fmt_int(s + str_len(s), v);
-        *col = RK_GLOW[rk_eng(TSEL)];
+        fmt_int(s + str_len(s), (int32_t)perf_amount(e));
+        return 1;
+    }
+    if (ui.hot_t && ui.hot_col == 4u) {                 /* PRESETS: MORPH toward the highlight */
+        str_cpy(s, "MORPH ", 24);
+        fmt_int(s + 6, (int32_t)scene_morph() * 100 / 127);
+        str_cpy(s + str_len(s), " ", 24 - str_len(s));
+        gl_num(s + str_len(s), scene_hl() + 1u);
+        return 1;
+    }
+    if (ui.hot_t && (ui.hot_col == 1u || ui.hot_col == 2u)) {
+        str_cpy(s, ui.hot_col == 1u ? "FILTER " : "THROW ", 24);
+        fmt_int(s + str_len(s), ui.hot_col == 1u ? perf_k[0] : perf_k[2]);
         return 1;
     }
     if (q < SCN_SLOTS) {
@@ -70,24 +79,33 @@ static int gl_status(char *s, uint16_t *col)
     return 0;
 }
 
-/* the grid strip */
+/* the grid strip (rev 7): the highlight (KNOB 1) a chrome frame round its slot, apart from the scene now's lit edge;
+ * the queued slot blinks amber with the loop left as a bar along its foot (scene song: the scene now's whole run);
+ * an empty highlighted slot says SAVE HERE; a filled one's loops (x2..x16) in its corner; GLO + SAVE over a full slot
+ * fills it as it counts */
 static void gl_grid(void)
 {
-    uint32_t s, cur = scene_cur(), q = scene_queued(), m = scene_mask(), mt = scene_morph_target(), sig, k;
+    uint32_t s, cur = scene_cur(), q = scene_queued(), m = scene_mask(), hl = scene_hl(), sig, k, loop = 0, of = 0;
+    uint32_t prog = scene_progress(), svf = global_save_frac(), loops[SCN_SLOTS];
+    int song_on = scene_song(&loop, &of);
     uint8_t eng[SCN_SLOTS][NTRK];
-    char st[24], b[12];
+    char st[24], b[16];
     uint16_t sc = 0;
     int on = gl_status(st, &sc);
     sig = 0x474Cu + m * 2654435761u + cur * 7919u + q * 104729u + ux.gen * 3u + (on ? str_hash(sc, st) : 0u) +
-          mt * 131071u;
+          hl * 131071u + svf * 977u + scene_glide() * 7u + (uint32_t)song_on * 31u + loop * 37u;
     for (s = 0; s < SCN_SLOTS; s++) {
         if (!scene_engines(s, eng[s]))
             memset(eng[s], 0xFF, NTRK);
+        loops[s] = scene_loops(s);
         for (k = 0; k < NTRK; k++)
             sig = sig * 31u + eng[s][k];
+        sig = sig * 17u + loops[s];
     }
     if (q < SCN_SLOTS)
-        sig += ((fm1_ms / 250u) & 1u) * 524287u;        /* (the queued slot blinks) */
+        sig += ((fm1_ms / 250u) & 1u) * 524287u + (prog >> 3) * 8191u;   /* (the queued slot blinks; its bar moves) */
+    if (song_on)
+        sig += (prog >> 3) * 4099u;
     if (!ui.force && sig == gl_sig[0])
         return;
     gl_sig[0] = sig;
@@ -97,27 +115,54 @@ static void gl_grid(void)
     for (s = 0; s < SCN_SLOTS; s++) {
         int32_t x = GL_CX0 + (int32_t)(s % 4u) * (GL_CW + GL_CG), y = 3 + (int32_t)(s / 4u) * (GL_RH + GL_RG);
         int used = (m >> s) & 1u, now = s == cur, queued = s == q;
-        uint16_t edge = now ? GL_LIT : queued && ((fm1_ms / 250u) & 1u) ? GL_QUEUE :
-                        s == mt && used ? ux_mix(GL_STEEL, GL_LIT, 45) : 0;   /* (MORPH's target: half-lit) */
+        uint16_t edge = now ? GL_LIT : queued && ((fm1_ms / 250u) & 1u) ? GL_QUEUE : 0;
+        if (s == hl)                                     /* the highlight: a chrome frame, 2 px out */
+            cv_rrect(x - 2, y - 2, GL_CW + 4, GL_RH + 4, 5, RGB(176, 184, 196), GL_STEEL);
         if (edge)
-            cv_rrect(x - 1, y - 1, GL_CW + 2, GL_RH + 2, 4, edge, GL_STEEL);   /* the edge: the window inside it */
-        rk_window(x, y, GL_CW, GL_RH, edge ? edge : GL_STEEL);
+            cv_rrect(x - 1, y - 1, GL_CW + 2, GL_RH + 2, 4, edge, s == hl ? RGB(176, 184, 196) : GL_STEEL);
+        rk_window(x, y, GL_CW, GL_RH, edge ? edge : s == hl ? RGB(176, 184, 196) : GL_STEEL);
         gl_num(b, s + 1u);
         rk_glow(x + 5, y + HALF_UP(GL_RH - AF_DS_CAP_H) - AF_DS_CAP_Y, &AF_DS, b, used ? GL_LIT : GL_DIM, RK_WIN, 0);
-        if (used)
+        if (used) {
             for (k = 0; k < NTRK; k++)                  /* the scene's four machines */
                 cv_rrect(x + GL_CW - 29 + (int32_t)k * 6, y + GL_RH - 9, 5, 5, 1,
                          eng[s][k] < NENGINES ? RK_GLOW[eng[s][k]] : GL_DIM, RK_WIN);
+            if (loops[s] > 1u) {                         /* its loops in scene song */
+                b[0] = 'X';
+                fmt_int(b + 1, (int32_t)loops[s]);
+                rk_glow(x + GL_CW - 9 - text_w(&AF_DS, b), y + 2 - AF_DS_CAP_Y, &AF_DS, b, GL_DIM, RK_WIN, 0);
+            }
+        } else if (s == hl) {                            /* an empty highlighted slot */
+            rk_glow(x + 21, y + 2 - AF_DS_CAP_Y, &AF_DS, "SAVE", GL_LIT, RK_WIN, 0);
+            rk_glow(x + 21, y + 13 - AF_DS_CAP_Y, &AF_DS, "HERE", GL_LIT, RK_WIN, 0);
+        }
         if ((m >> 16 >> s) & 1u)                         /* saved while playing: not in the flash yet */
             cv_rrect(x + GL_CW - 6, y + 3, 3, 3, 1, GL_QUEUE, RK_WIN);
+        if ((queued || (song_on && now && q >= SCN_SLOTS)) && prog) {   /* the loop left (scene song: the run) */
+            uint32_t f = queued ? prog : ((loop - 1u) * 256u + prog) / (of ? of : 1u);
+            cv_rect(x + 2, y + GL_RH - 3, (int32_t)((GL_CW - 4) * (f > 255u ? 255u : f) / 255u), 2, GL_QUEUE);
+        }
+        if (s == hl && svf)                              /* GLO + SAVE over a full slot, counting */
+            cv_rect(x + 2, y + GL_RH - 4, (int32_t)((GL_CW - 4) * svf / 255u), 3, GL_LIT);
     }
-    {   /* the status line: the scene now, left; a knob turned or the queued one, right */
+    {   /* the status line: the scene now (scene song: its loop), left; a knob turned or the queued one, right */
         int32_t y = 3 + 4 * (GL_RH + GL_RG) - 1;
-        str_cpy(b, "SCENE ", sizeof b);
-        if (cur < SCN_SLOTS)
-            gl_num(b + 6, cur + 1u);
-        else
-            str_cpy(b + 6, "--", sizeof b - 6u);
+        if (song_on) {
+            str_cpy(b, "SONG ", sizeof b);
+            gl_num(b + 5, cur + 1u);
+            str_cpy(b + 7, " ", sizeof b - 7u);
+            fmt_int(b + 8, (int32_t)loop);
+            str_cpy(b + str_len(b), "/", sizeof b - str_len(b));
+            fmt_int(b + str_len(b), (int32_t)of);
+        } else {
+            str_cpy(b, "SCENE ", sizeof b);
+            if (cur < SCN_SLOTS)
+                gl_num(b + 6, cur + 1u);
+            else
+                str_cpy(b + 6, "--", sizeof b - 6u);
+        }
+        if (scene_glide())
+            str_cpy(b + str_len(b), " GLIDE", sizeof b - str_len(b));
         rk_glow(GL_CX0, y, &AF_DS, b, GL_LIT, GL_STEEL, 0);
         if (on)
             rk_glow(GL_CX0 + 4 * GL_CW + 3 * GL_CG - text_w(&AF_DS, st), y, &AF_DS, st, sc, GL_STEEL, 0);
@@ -174,7 +219,7 @@ static void gl_knobs(void)
     uint16_t glow = RK_GLOW[rk_eng(TSEL)];
     uint32_t e = perf_last(), k, sig;
     int32_t a[4], lo[4];
-    a[0] = rk_angle((int32_t)scene_morph(), 0, 127);
+    a[0] = rk_angle((int32_t)scene_hl(), 0, SCN_SLOTS - 1);   /* (rev 7: KNOB 1 the scene highlight) */
     a[1] = rk_angle(perf_k[0], -100, 100);
     a[2] = rk_angle(perf_k[2], 0, 100);
     a[3] = rk_angle(e < PF_NFX ? (int32_t)perf_amount(e) : 0, 0, 100);

@@ -294,72 +294,101 @@ static int idle_leds(void)
 /* the key LEDs, bit k = key k: NAME's keys, the layer's map, else the keys held and the notes the selected track's
  * sequencer, ARP and MIDI IN play, on STEP while stopped the cursor step's notes (#89; on SONG the key of the cell's
  * slot, 1.2) */
-/* GLOBAL's keys (song.grid 3; the scenes plan rev 6, section 3): a white key recalls its slot (1..16, F3 .. G5); with
- * SHIFT (OCT+ held) it saves the four parts there: an empty slot at once, a full one once the key has been held 1 s
- * (GK_HOLD_MS) with OCT+, instead of a dialog; a full one let go sooner is MORPH's target (G.6). Black keys 1..4 (F#3 G#3 A#3 C#4) mute / unmute parts 1..4 (P_MUTE, as GLO
- * SET's); 5 (D#4) PREV, 6 (F#4) MUTATE (G.6), 7 (G#4) NEXT. FX held: the layer's (its effects, mutes) */
-#define GK_HOLD_MS 1000u
-static struct { uint16_t hold; uint8_t key[SCN_SLOTS]; uint32_t t0[SCN_SLOTS]; } gk;
+/* GLOBAL's keys (song.grid 3; rev 7, d:/Switchblade/2026-11-22-global-controls.md section 2): a white key is its effect
+ * (perf_map). The ISR holds it while the key is down (seq.c perf_key_hold); a press shorter than GK_TAP_MS is a tap and
+ * toggles its latch here (the start and the un-latch on the next 1/16: perform.c perf_qall). Black keys (section 7):
+ * 1..4 mute parts 1..4, 5 PREV, 6 MUTATE, 7 NEXT, 8 FILL while held, 9 RESTART, 10 RANDOM, 11 GLIDE on / off */
+#define GK_TAP_MS 250u
+#define GK_SAVE_MS 1000u
+static struct {
+    uint16_t down, lat0;                    /* white keys down; their effect latched when pressed */
+    uint32_t t0[PF_KEYS];
+    uint8_t glo, used, sv;                  /* GLO down on GLOBAL; it took part in a combo; GLO + SAVE counting */
+    uint32_t sv_t0;
+} gk;
+static uint8_t gl_fill;                     /* black key 8 held (ui_layer.c layer_keys: seq_fill) */
+static void global_restart(void)            /* black key 9: GLO + PLAY's old RESTART */
+{
+    if (song.g[G_CLOCK] && song.playing) {
+        ui_message("RESTART: CLK IS EXT");
+        return;
+    }
+    transport_req = song.playing ? 3u : 1u;
+}
 static void global_keys(uint32_t notes)
 {
-    uint32_t k, s, shift = (fm1_in.buttons >> panel.btn[B_OCTUP]) & 1u;
+    uint32_t k, p;
     for (k = 0; k < 27u; k++) {
-        uint32_t p;
         if (!((notes >> k) & 1u))
             continue;
         p = key_place(k);
         if (!key_black(k)) {
-            if (!shift)
-                scene_recall(p);
-            else if (!scene_used(p))
-                scene_save(p);
-            else {                                      /* a full slot: hold it 1 s */
-                gk.hold |= (uint16_t)(1u << p);
-                gk.key[p] = (uint8_t)k;
-                gk.t0[p] = fm1_ms;
-                ui_message("HOLD TO SAVE OVER");
-            }
+            uint32_t e = p < PF_KEYS ? perf_map[p] : PF_N;
+            gk.down |= (uint16_t)(1u << p);
+            gk.t0[p] = fm1_ms;
+            gk.lat0 = (uint16_t)((gk.lat0 & ~(1u << p)) | (e < PF_NFX && ((perf_latched >> e) & 1u) ? 1u << p : 0u));
+            if (e < PF_NFX)                         /* (KNOB 4 follows the key touched last: perf_ord, the ISR's) */
+                ui.force = 1;
         } else if (p < NTRK) {
             trk[p].p[P_MUTE] = (int16_t)!trk[p].p[P_MUTE];
             ui.force = 1;
         } else if (p == 4u) {
             scene_prev();
         } else if (p == 5u) {
-            scene_mutate();                             /* (G.6) */
+            scene_mutate();
         } else if (p == 6u) {
             scene_next();
+        } else if (p == 8u) {
+            global_restart();
+        } else if (p == 9u) {
+            scene_random();
+        } else if (p == 10u) {
+            scene_glide_toggle();
         }
     }
-    for (s = 0; gk.hold && s < SCN_SLOTS; s++) {
-        if (!((gk.hold >> s) & 1u))
+    for (p = 0; gk.down && p < PF_KEYS; p++) {     /* white keys let go: a tap toggles the latch */
+        uint32_t e;
+        for (k = 0; k < 27u && (key_black(k) || key_place(k) != p); k++) ;
+        if (!((gk.down >> p) & 1u) || ((fm1_in.notes >> k) & 1u))
             continue;
-        if (!shift || !((fm1_in.notes >> gk.key[s]) & 1u)) {
-            gk.hold &= (uint16_t)~(1u << s);            /* let go first: nothing saved; the morph's target (G.6) */
-            if (shift)
-                scene_morph_to(s);
+        gk.down &= (uint16_t)~(1u << p);
+        e = perf_map[p];
+        if (e < PF_NFX && fm1_ms - gk.t0[p] < GK_TAP_MS) {
+            fm1_irq_off();
+            if ((gk.lat0 >> p) & 1u)
+                perf_latched &= ~PF_BIT(e);
+            else
+                perf_latched |= PF_BIT(e);
+            fm1_irq_on();
+            ui.force = 1;
         }
-        else if (fm1_ms - gk.t0[s] >= GK_HOLD_MS) {
-            gk.hold &= (uint16_t)~(1u << s);
-            scene_save(s);
-        }
+    }
+    for (k = 0, gl_fill = 0; k < 27u; k++)         /* black key 8: FILL while held */
+        if (key_black(k) && key_place(k) == 7u && ((fm1_in.notes >> k) & 1u))
+            gl_fill = 1;
+    if (!kb_layer && seq_fill != gl_fill) {         /* (no layer key held: the FX/GLO layer's FILL is off too) */
+        seq_fill = gl_fill;
+        ui.force = 1;
     }
 }
-/* GLOBAL's knobs: KNOB 1 MORPH (toward the slot last pressed with SHIFT; G.6 plays it; CC 86 too), KNOB 2 FILTER (the FX
- * layer's macro, bipolar: left the LPF closes, right the HPF opens, centre off), KNOB 3 THROW (the dry mix into the delay
- * and reverb sends), KNOB 4 AMOUNT (the main control of the effect pressed last, held or latched; none: nothing). FILTER
- * and THROW stay set when GLOBAL is left, as with FX LATCH (the FX LED lit; FX + OCT- clears them) */
+/* GLOBAL's knobs (rev 7): KNOB 1 the scene highlight (recalls; GLO held: at once), KNOB 2 FILTER (the FX layer's macro,
+ * bipolar), KNOB 3 THROW, KNOB 4 AMOUNT of the effect touched last (GLO held, GATE on: GATE's 16 patterns). FILTER and
+ * THROW stay set when GLOBAL is left, as with FX LATCH (the FX LED lit; a GLO tap on GLOBAL or FX + OCT- clears them) */
 static int32_t accel(uint32_t role, int32_t s, int32_t range);
 static void global_knob(uint32_t k, int32_t s)
 {
-    if (k == 0u)
-        scene_morph_set((int32_t)scene_morph() + accel(EN_K1, s, 127));
-    else if (k == 1u)
+    if (k == 0u) {
+        scene_hl_move(s > 0 ? 1 : -1, gk.glo);
+        if (gk.glo)
+            gk.used = 1;
+    } else if (k == 1u)
         perf_k[0] = (int8_t)clamp(perf_k[0] + accel(EN_K1 + 1u, s, 200), -100, 100);
     else if (k == 2u)
         perf_k[2] = (int8_t)clamp(perf_k[2] + accel(EN_K1 + 2u, s, 100), 0, 100);
-    else if (((fm1_in.buttons >> panel.btn[B_OCTUP]) & 1u) && ((perf_held | perf_latched) & PF_BIT(PF_GATE))) {
-        scene_gate_step(s > 0 ? 1 : -1);                /* SHIFT + KNOB 4, GATE on: its 16 patterns (the chips show it) */
+    else if (gk.glo && ((perf_held | perf_latched) & PF_BIT(PF_GATE))) {
+        scene_gate_step(s > 0 ? 1 : -1);                /* GLO + KNOB 4, GATE on: its 16 patterns (the chips show it) */
         gl_gate_t = fm1_ms;
+        gk.used = 1;
     } else {
         uint32_t e = perf_last();
         if (e >= PF_NFX)
@@ -369,13 +398,73 @@ static void global_knob(uint32_t k, int32_t s)
     ui.hot_col = (uint8_t)k;
     ui.hot_t = 40;
 }
-/* .. their LEDs: the filled slots' white keys, the sounding parts' black keys */
+/* GLO on GLOBAL (rev 7): no layer; its combos: SAVE (save into the highlight; a full slot: SAVE held 1 s), PLAY (scene
+ * song), KNOB 1 (jump), KNOB 4 (GATE's pattern), SELECT (the tempo). A tap with none of them: every effect off */
+static int global_view(void);
+static void global_effects_off(void)
+{
+    fm1_irq_off();
+    perf_latched = 0;
+    fm1_irq_on();
+    perf_k[0] = perf_k[1] = perf_k[2] = perf_k[3] = 0;
+    ui_message("EFFECTS OFF");
+    ui.force = 1;
+}
+static void global_glo(uint32_t pressed)
+{
+    uint32_t glo_b = 1u << panel.btn[B_GLO], sv_b = 1u << panel.btn[B_SAVE];
+    if (!global_view()) {
+        gk.glo = gk.sv = 0;
+        return;
+    }
+    if (pressed & glo_b) {
+        gk.glo = 1;
+        gk.used = 0;
+    }
+    if (gk.glo && (pressed & sv_b)) {              /* GLO + SAVE */
+        gk.used = 1;
+        ui.save_t0 |= 2u;                           /* (no SAVE page, no UNDO) */
+        if (!scene_used(scene_hl()))
+            scene_save_hl();
+        else {
+            gk.sv = 1;
+            gk.sv_t0 = fm1_ms;
+            ui_message("HOLD TO SAVE OVER");
+        }
+    }
+    if (gk.sv) {
+        if (!(fm1_in.buttons & sv_b))
+            gk.sv = 0;                              /* (let go early: nothing saved) */
+        else if (fm1_ms - gk.sv_t0 >= GK_SAVE_MS) {
+            gk.sv = 0;
+            scene_save_hl();
+        }
+    }
+    if (gk.glo && !(fm1_in.buttons & glo_b)) {     /* GLO let go */
+        gk.glo = 0;
+        if (!gk.used)
+            global_effects_off();                   /* a tap: the panic button */
+    }
+}
+static uint32_t global_save_frac(void)              /* GLO + SAVE over a full slot: how far, 0..255 (0 none) */
+{
+    uint32_t t;
+    if (!gk.sv)
+        return 0;
+    t = fm1_ms - gk.sv_t0;
+    return t >= GK_SAVE_MS ? 255u : t * 255u / GK_SAVE_MS + 1u;
+}
+/* .. their LEDs: the white keys of the effects latched or held; the black keys of the parts sounding, GLIDE on, FILL held */
 static uint32_t global_leds(void)
 {
-    uint32_t k, c = 0;
-    for (k = 0; k < 27u; k++)
-        if (key_black(k) ? key_place(k) < NTRK && !trk[key_place(k)].p[P_MUTE] : scene_used(key_place(k)))
+    uint32_t k, c = 0, on = perf_latched | perf_held;
+    for (k = 0; k < 27u; k++) {
+        uint32_t p = key_place(k);
+        int lit = key_black(k) ? (p < NTRK && !trk[p].p[P_MUTE]) || (p == 10u && scene_glide()) || (p == 7u && gl_fill)
+                               : p < PF_KEYS && perf_map[p] < PF_NFX && ((on >> perf_map[p]) & 1u);
+        if (lit)
             c |= 1u << k;
+    }
     return c;
 }
 static uint32_t key_leds(uint32_t *br)                 /* (*br: a layer's keys that breathe, layer_leds) */
@@ -1347,6 +1436,13 @@ static void ui_input(void)
     layer_masks();                                      /* seq.c: keys pressed with a layer's button are its own */
     lay = layer_held();
     glo = lay && ui.ly == LAYER_GLO;                    /* GLO held: SELECT is the tempo, BPM LOCK or not (#58) */
+    global_glo(pressed);                                /* (rev 7: GLO on GLOBAL, no layer: its combos) */
+    perf_qall = (uint8_t)global_view();                 /* (GLOBAL: effects start / un-latch on the 1/16) */
+    if (gk.glo && !lay && (sel = panel_enc(EN_SELECT)) != 0) {   /* GLO + SELECT on GLOBAL: the tempo too */
+        glo = 1;
+        gk.used = 1;
+    } else if (gk.glo && !lay)
+        glo = 1;
     if (!layer_allowed()) {
         perf_kill = 1;                                  /* (effects off until their keys are let go) */
         perf_latched = 0;                               /* (FX LATCH: the latched ones and the macros off) */
@@ -1495,6 +1591,11 @@ static void ui_input(void)
         b = panel_btn_of(id);
         switch (b) {
         case B_PLAY:
+            if (gk.glo) {                               /* GLOBAL (rev 7): GLO + PLAY, scene song */
+                gk.used = 1;
+                scene_song_toggle();
+                break;
+            }
             if (layer_play())                           /* (GLO held: RESTART) */
                 break;
             if (song.playing || chain_busy() || seq_counting())   /* (a count-in: PLAY stops it) */
@@ -1514,7 +1615,7 @@ static void ui_input(void)
         case B_OCTDN:
         case B_OCTUP: {
             uint32_t both = (1u << panel.btn[B_OCTDN]) | (1u << panel.btn[B_OCTUP]);
-            if (global_keys_on())                       /* GLOBAL: OCT+ is SHIFT (global_keys), OCT- nothing */
+            if (global_keys_on())                       /* GLOBAL (rev 7): OCT+ / OCT- nothing */
                 break;
             if (act_cols() || layer_set_open() || ui.ml.on)   /* action pages: enter / back (below); SET layers: OCT-; */
                 break;                                  /* MIDI LEARN: clear / done (below) */
@@ -1572,9 +1673,19 @@ static void ui_input(void)
      * pass runs, so one landing after the layer's read went to the page as well: KNOB 1..4 edited the layer's control
      * and the page under it (HOME's sound, motion recorded), PRESETS could load a sound. They stay for the next pass */
     kq |= lay;
-    if (!lay && (s = panel_enc(EN_PRESET)) != 0)
-        presets_turn(s);
-    if (!lay && (s = panel_enc(EN_ALGO)) != 0 && rows_view())   /* V2: on a sheet, ALGORITHM moves along its rows */
+    if (!lay && (s = panel_enc(EN_PRESET)) != 0) {
+        if (global_view()) {                            /* GLOBAL (rev 7): PRESETS is MORPH toward the highlight */
+            scene_morph_set((int32_t)scene_morph() + accel(EN_PRESET, s, 127));
+            ui.hot_col = 4;
+            ui.hot_t = 40;
+        } else
+            presets_turn(s);
+    }
+    if (!lay && (s = panel_enc(EN_ALGO)) != 0 && global_view()) {   /* GLOBAL (rev 7): the highlight's loops */
+        scene_loops_step(s);
+        s = 0;
+    }
+    if (!lay && s && rows_view())                     /* V2: on a sheet, ALGORITHM moves along its rows */
         rows_turn(s);
     else if (!lay && s)                               /* ALGORITHM: the selected track (HOME, the other pages) */
         track_select((uint32_t)clamp((int32_t)song.sel + (s > 0 ? 1 : -1), 0, NTRK - 1));

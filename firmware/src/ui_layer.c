@@ -147,7 +147,8 @@ static void layer_arm(uint32_t pressed, uint32_t now)
     if (ui.ly)
         return;
     for (l = LAYER_FX; l < LAYER_N; l++)
-        if (pressed & ly_bit(l)) {
+        if ((pressed & ly_bit(l)) && !(l == LAYER_GLO && global_view() &&   /* (rev 7: GLO on GLOBAL is its own, */
+                                       !(lys.dt_l == l && fm1_ms - lys.dt_ms <= LY_DTAP_MS))) {   /* but a double tap's 2nd) */
             ui.ly = (uint8_t)l;
             ui.ly_t0 = (now & ~15u) | 1u | (layer_allowed() ? 0u : LY_DEAD);
             lys.dtap = lys.dt_l == l && fm1_ms - lys.dt_ms <= LY_DTAP_MS;   /* (#83: the second tap of a double tap?) */
@@ -586,8 +587,9 @@ static void layer_keys(uint32_t keys)
             layer_key(l, k);
     lys.solo &= kb_layer;
     lys.fill &= kb_layer;
-    if (seq_fill != (lys.fill != 0u)) {                 /* (1.5.5: the steps' FILL / !FILL from the next step) */
-        seq_fill = (uint8_t)(lys.fill != 0u);
+    if (seq_fill != (lys.fill || gl_fill)) {            /* (1.5.5: the steps' FILL / !FILL from the next step; rev 7:
+                                                         * GLOBAL's black key 8 too) */
+        seq_fill = (uint8_t)(lys.fill || gl_fill);
         ui.force = 1;
     }
     for (k = 0; k < 27u; k++)

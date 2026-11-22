@@ -19,7 +19,15 @@
  * every track then starts its new pattern on step 1 together, in time with the clock. Another key meanwhile changes
  * the queued one; the current slot's key cancels it. A recall keeps the state just before it (scn_prev) for PREV,
  * which swaps the two (PREV again: back). NEXT: the next filled slot after the current one, queued as a key is.
- * Main loop only (scene_poll from ui_input), never the audio ISR. */
+ * Main loop only (scene_poll from ui_input), never the audio ISR.
+ *
+ * Rev 7 (d:/Switchblade/2026-11-22-global-controls.md): KNOB 1 moves a highlight (scn.hl) over the slots and recalls it
+ * (playing: queued; stopped: once the knob has been still 300 ms; GLO + KNOB 1: at once); GLO + SAVE saves into the
+ * highlight (a full slot: SAVE held 1 s); the ALGORITHM encoder sets the highlighted slot's loops (1..16), written into
+ * its record at once; GLO + PLAY plays the filled slots in order, each its loops (scene song); MORPH (PRESETS, CC 86)
+ * goes toward the highlight; GLIDE: a queued scene is reached by MORPH over the rest of the loop; RANDOM queues a random
+ * other filled slot. Row 14 of the chain bytes: slots 0..1 the effects latched, a bit a white key (bit k: key k's effect,
+ * perf_map), slot 2 the loops (0 reads as 1). */
 #define SCN_NONE 0xFFu
 #define SCN_GATE_DEF 0xDB5Du                          /* the plan's default TRANCE GATE: x.xx x.x. xx.x x.xx (bit 0 the 1st 1/16) */
 static project_store_t scn_img[SCN_SLOTS] __attribute__((section(".pool")));   /* the bank's mirror */
@@ -33,7 +41,12 @@ static struct {
     uint8_t has_prev;                                 /* scn_prev holds a state */
     uint8_t err;                                      /* the last flash write failed (retried at the next STOP) */
     uint16_t gate;                                    /* the TRANCE GATE pattern of the state now (G.5 plays it) */
-} scn = {0, 0, SCN_NONE, SCN_NONE, 0, 0, SCN_GATE_DEF};
+    uint8_t hl;                                       /* rev 7: the highlighted slot (KNOB 1) */
+    uint8_t pend;                                     /* .. stopped: the highlight loads once KNOB 1 is still (sel_ms) */
+    uint8_t song, glide;                              /* scene song on; GLIDE on (global) */
+    uint32_t sel_ms, base, dirty_ms;                  /* KNOB 1's last turn; the scene's first loop (seq.c scn_loops);
+                                                       * the last unsaved change (the flash write waits 1 s) */
+} scn = {0, 0, SCN_NONE, SCN_NONE, 0, 0, SCN_GATE_DEF, 0, 0, 0, 0, 0, 0, 0};
 /* MORPH (G.6): KNOB 1 / CC 86 glide the four parts from the scene now (the base, kept when MORPH leaves 0) towards the
  * target slot (OCT+ and a short press of a filled slot): each part's four knobs (the machine's CUT RES ENV and its own)
  * and LEVEL; a part whose machine differs plays its own sound to the middle, the target's after it, its level dipping
@@ -58,11 +71,14 @@ static int scn_capture(project_store_t *img)
     project_capture(&proj_scratch);
     proj_scratch.chain.row[15].slot[0] = (uint8_t)scn.gate;
     proj_scratch.chain.row[15].slot[1] = (uint8_t)(scn.gate >> 8);
-    {   /* (G.6) the effects latched now (FX LATCH): row 14 slots 0..2, 24 bits */
-        uint32_t l = perf_latched & ((1u << PF_NFX) - 1u);
+    {   /* (rev 7) the effects latched now, a bit a white key (perf_map): row 14 slots 0..1 */
+        uint32_t k, l = 0;
+        for (k = 0; k < PF_KEYS; k++)
+            if (perf_map[k] < PF_NFX && ((perf_latched >> perf_map[k]) & 1u))
+                l |= 1u << k;
         proj_scratch.chain.row[14].slot[0] = (uint8_t)l;
         proj_scratch.chain.row[14].slot[1] = (uint8_t)(l >> 8);
-        proj_scratch.chain.row[14].slot[2] = (uint8_t)(l >> 16);
+        proj_scratch.chain.row[14].slot[2] = 1;       /* (the loops: scene_save keeps the slot's own) */
     }
     proj_scratch.sum = proj_sum(&proj_scratch);
     return proj_pack(img, &proj_scratch);
@@ -126,8 +142,13 @@ static void scn_apply(const project_t *p)
     }
     fm1_irq_on();
     scn.gate = scn_gate_of(p);
-    perf_latched = ((uint32_t)p->chain.row[14].slot[0] | (uint32_t)p->chain.row[14].slot[1] << 8 |
-                    (uint32_t)p->chain.row[14].slot[2] << 16) & ((1u << PF_NFX) - 1u);   /* (G.6) its latched effects */
+    {   /* (rev 7) its latched effects: the keys' (row 14 slots 0..1), through the map now */
+        uint32_t k, l = (uint32_t)p->chain.row[14].slot[0] | (uint32_t)p->chain.row[14].slot[1] << 8, m = 0;
+        for (k = 0; k < PF_KEYS; k++)
+            if (((l >> k) & 1u) && perf_map[k] < PF_NFX)
+                m |= 1u << perf_map[k];
+        perf_latched = m;
+    }
     mo.on = 0;                                        /* (MORPH: this is the base now) */
     mo.last = 0;
     scn_morph = 0;
@@ -162,6 +183,8 @@ static void scn_switch(uint32_t s)
         scn.has_prev = 1;
     if (scn_load_img(&scn_img[s])) {
         scn.cur = (uint8_t)s;
+        scn.hl = (uint8_t)s;                          /* (rev 7: the highlight follows the scene now) */
+        scn.base = scn_loops;                         /* (scene song: its loops from here) */
         scn_say("", s);
     }
 }
@@ -244,17 +267,24 @@ static int scn_flash(uint32_t s)                      /* the mirror of slot s ->
 }
 #endif
 /* GLOBAL: SHIFT (OCT+) + a white key: the four parts -> slot s (the mirror now; the flash now, or at STOP) */
+static uint32_t scene_loops(uint32_t s);
+static void scn_set_loops(uint32_t s, uint32_t n);
 static void scene_save(uint32_t s)
 {
+    uint32_t loops;
     if (s >= SCN_SLOTS)
         return;
+    loops = scene_used(s) ? scene_loops(s) : 1u;      /* (rev 7: an arrangement setting, kept over a save) */
     if (!scn_capture(&scn_img[s])) {
         ui_message("SAVE ERROR");
         return;
     }
     scn.used |= (uint16_t)(1u << s);
+    scn_set_loops(s, loops);
     scn.cur = (uint8_t)s;
+    scn.hl = (uint8_t)s;
     scn.dirty |= (uint16_t)(1u << s);
+    scn.dirty_ms = fm1_ms - 1000u;                    /* (a save: the flash at once when stopped) */
 #if FELUCCA_FLASH
     if (!transport_busy()) {
         if (scn_flash(s)) {
@@ -267,7 +297,12 @@ static void scene_save(uint32_t s)
 #else
     scn.dirty = 0;
 #endif
-    scn_say(" SAVED", s);
+    {
+        char b[12] = "SAVED 00";
+        b[6] = (char)('0' + (s + 1u) / 10u);
+        b[7] = (char)('0' + (s + 1u) % 10u);
+        ui_message(b);
+    }
     if (scn.dirty & (1u << s))
         str_cpy(ui.msg2, "TO FLASH AT STOP", sizeof ui.msg2);   /* (playing: the mirror now, the flash at STOP) */
 }
@@ -394,6 +429,199 @@ static void scene_mutate(void)
     ui_message("MUTATED");
 }
 static void scene_morph_set(int32_t v) { scn_morph = (uint8_t)(v < 0 ? 0 : v > 127 ? 127 : v); }
+
+/* ------------------------------------------------------------------ rev 7 --- */
+/* a slot's loops in scene song (row 14 slot 2 of its record; 0 reads as 1) */
+#define SCN_ROW14 (68u + NTRK * (P_COUNT + 2u + NSTEP * 9u) + 4u + 14u * 5u)   /* (FOR4: the chain after the steps) */
+static uint32_t scene_loops(uint32_t s)
+{
+    uint32_t n;
+    if (!scene_used(s))
+        return 1u;
+    n = scn_img[s].raw[SCN_ROW14 + 2u];
+    return n ? (n > 16u ? 16u : n) : 1u;
+}
+/* .. written into the record (its hash again), the mirror now, the flash once quiet */
+static void scn_set_loops(uint32_t s, uint32_t n)
+{
+    uint32_t sum;
+    uint8_t *b = scn_img[s].raw;
+    b[SCN_ROW14 + 2u] = (uint8_t)(n < 1u ? 1u : n > 16u ? 16u : n);
+    sum = proj_hash(b, PROJ_STORE_SIZE - 4u);
+    memcpy(b + PROJ_STORE_SIZE - 4u, &sum, 4);
+}
+static void scene_loops_step(int32_t d)
+{
+    uint32_t s = scn.hl, n;
+    if (!scene_used(s))
+        return;
+    n = (uint32_t)clamp((int32_t)scene_loops(s) + (d > 0 ? 1 : -1), 1, 16);
+    if (n == scene_loops(s))
+        return;
+    scn_set_loops(s, n);
+    scn.dirty |= (uint16_t)(1u << s);
+    scn.dirty_ms = fm1_ms;
+    ui.force = 1;
+}
+static uint32_t scene_hl(void) { return scn.hl; }
+/* KNOB 1: the highlight a slot a detent (1..16, no wrap); it recalls: playing, queued (back on the scene now: the queue
+ * cancelled; jump: at once); stopped, once the knob is still 300 ms. An empty slot: nothing (SAVE HERE) */
+static void scene_hl_move(int32_t d, int jump)
+{
+    uint32_t s = (uint32_t)clamp((int32_t)scn.hl + d, 0, SCN_SLOTS - 1);
+    scn.hl = (uint8_t)s;
+    ui.force = 1;
+    if (!scene_used(s)) {
+        if (scn.q != SCN_NONE) {
+            scn.q = SCN_NONE;
+            scn_arm = 0;
+        }
+        scn.pend = 0;
+        return;
+    }
+    if (song.playing || seq_counting()) {
+        if (jump)
+            scene_recall_now(s);
+        else if (s == scn.cur) {
+            if (scn.q != SCN_NONE) {
+                scn.q = SCN_NONE;
+                scn_arm = 0;
+            }
+        } else
+            scene_recall(s);
+        return;
+    }
+    scn.pend = 1;
+    scn.sel_ms = fm1_ms;
+}
+/* GLO + SAVE: the state now into the highlighted slot */
+static void scene_save_hl(void) { scene_save(scn.hl); }
+/* GLO + PLAY: scene song on (from the highlight, filled, else the first filled; stopped: the transport too) or off */
+static void scene_song_toggle(void)
+{
+    uint32_t s, i;
+    if (scn.song) {
+        scn.song = 0;
+        ui_message("SONG OFF");
+        ui.force = 1;
+        return;
+    }
+    for (i = 0, s = scn.hl; i < SCN_SLOTS && !scene_used(s); i++)
+        s = (s + 1u) % SCN_SLOTS;
+    if (!scene_used(s)) {
+        ui_message("NO SCENES");
+        return;
+    }
+    scn.song = 1;
+    if (song.playing || seq_counting()) {             /* playing: this scene's loop is the first of its run */
+        if (s != scn.cur)
+            scene_recall(s);
+        else
+            scn.base = scn_loops - 1u;
+    } else {
+        if (s != scn.cur)
+            scn_switch(s);
+        scn.base = scn_loops;
+        transport_req = 1;
+    }
+    ui_message("SONG");
+    ui.force = 1;
+}
+/* RANDOM (black key 10): a random filled slot, never the scene now, queued as a turn of KNOB 1 */
+static void scene_random(void)
+{
+    uint32_t n = 0, i, s, pick;
+    for (s = 0; s < SCN_SLOTS; s++)
+        n += scene_used(s) && s != scn.cur;
+    if (!n) {
+        ui_message("NO OTHER SCENE");
+        return;
+    }
+    pick = rng() % n;
+    for (s = 0, i = 0; s < SCN_SLOTS; s++)
+        if (scene_used(s) && s != scn.cur && i++ == pick)
+            break;
+    scn.hl = (uint8_t)s;
+    scene_recall(s);
+}
+static void scene_glide_toggle(void)
+{
+    scn.glide ^= 1u;
+    ui_message(scn.glide ? "GLIDE ON" : "GLIDE OFF");
+    ui.force = 1;
+}
+static uint32_t scene_glide(void) { return scn.glide; }
+/* scene song for the screen: on, the loop it is in (1..), its loops */
+static int scene_song(uint32_t *loop, uint32_t *of)
+{
+    if (!scn.song || scn.cur >= SCN_SLOTS)
+        return 0;
+    *of = scene_loops(scn.cur);
+    *loop = scn_loops - scn.base;
+    if (*loop < 1u)
+        *loop = 1u;
+    if (*loop > *of)
+        *loop = *of;
+    return 1;
+}
+/* the loop played so far, 0..255 (the clock track's step in its LEN) */
+static uint32_t scene_progress(void)
+{
+    const track_t *t = &trk[scn_clk % NTRK];
+    uint32_t len = t->p[P_SLEN] > 0 ? (uint32_t)t->p[P_SLEN] : 1u;
+    return song.playing ? (uint32_t)t->seq_idx * 256u / len : 0u;
+}
+/* MORPH's target: the queued scene while GLIDE takes it there, else the highlight; a new target from the base again */
+static void scn_morph_target_set(uint32_t s)
+{
+    if (s == scn_mt)
+        return;
+    if (mo.on) {
+        uint32_t k;
+        for (k = 0; k < NTRK; k++)
+            mo_part(k, 0);
+        mo.on = 0;
+        mo.swapped = 0;
+        mo.last = 0;
+        if (!scn.glide)
+            scn_morph = 0;
+    }
+    scn_mt = (uint8_t)s;
+}
+static void scn_rev7_poll(void)
+{
+    uint32_t q = scn.q;
+    scn_clk = (uint8_t)scn_clock();                   /* (seq.c: the longest track's wraps count scn_loops) */
+    if (scn.pend && fm1_ms - scn.sel_ms >= 300u) {    /* stopped: KNOB 1 still 300 ms */
+        scn.pend = 0;
+        if (scene_used(scn.hl) && scn.hl != scn.cur && !song.playing)
+            scn_switch(scn.hl);
+    }
+    if (scn.song && !song.playing && !seq_counting() && transport_req != 1u) {   /* PLAY stopped it */
+        scn.song = 0;
+        ui.force = 1;
+    }
+    if (scn.song && song.playing && q == SCN_NONE && !scn_arm && !scn_due && scn.cur < SCN_SLOTS &&
+        scn_loops - scn.base >= scene_loops(scn.cur)) {   /* its last loop: the next filled slot at its end */
+        uint32_t i, s = scn.cur;
+        for (i = 1; i <= SCN_SLOTS; i++)
+            if (scene_used((s + i) % SCN_SLOTS)) {
+                s = (s + i) % SCN_SLOTS;
+                break;
+            }
+        if (s != scn.cur) {
+            scn.q = (uint8_t)s;
+            scn_arm = 1;
+            ui.force = 1;
+        } else
+            scn.base = scn_loops;                     /* (one scene: it loops on) */
+    }
+    if (scn.glide && scn.q != SCN_NONE && song.playing) {   /* GLIDE: MORPH to the queued scene over the loop */
+        scn_morph_target_set(scn.q);
+        scn_morph = (uint8_t)(scene_progress() * 127u / 255u);
+    } else
+        scn_morph_target_set(scn.hl);
+}
 static void scene_poll(void)
 {
     uint32_t v;
@@ -403,12 +631,15 @@ static void scene_poll(void)
     fm1_irq_on();
     if (v & 0x80u)
         scn_morph = (uint8_t)(v & 127u);
-    scn_morph_poll();                                 /* (G.6) MORPH: KNOB 1 or CC 86 moved */
+    scn_rev7_poll();                                  /* (rev 7) KNOB 1's wait, scene song, GLIDE, MORPH's target */
+    scn_morph_poll();                                 /* MORPH: PRESETS or CC 86 moved */
     if (!(ui_prefs2 & (PREF_PCIN_OFF >> 16))) {       /* (MENU > MIDI > PC IN OFF: scenes' too) */
         if ((v >> 16) & 0x80u)
             scene_recall_now((v >> 16) & 15u);        /* Program Change: at once (on the controller's boundary) */
-        if ((v >> 8) & 0x80u)
-            scene_recall((v >> 8) & 15u);             /* CC 85: as a key */
+        if ((v >> 8) & 0x80u) {                       /* CC 85: as KNOB 1 */
+            scn.hl = (uint8_t)((v >> 8) & 15u);
+            scene_recall(scn.hl);
+        }
     }
     if (scn.q != SCN_NONE) {
         if (scn_due == 1u) {                          /* the tracks wait at their top: load it, hand them back */
@@ -424,7 +655,7 @@ static void scene_poll(void)
         }
     }
 #if FELUCCA_FLASH
-    if (scn.dirty && !transport_busy()) {
+    if (scn.dirty && !transport_busy() && fm1_ms - scn.dirty_ms >= 1000u) {
         uint32_t s;
         for (s = 0; s < SCN_SLOTS && !((scn.dirty >> s) & 1u); s++) ;
         if (!scn_flash(s)) {
@@ -443,6 +674,8 @@ static void scene_boot(void)
     scn.used = scn.dirty = 0;
     scn.cur = scn.q = SCN_NONE;
     scn.has_prev = 0;
+    scn.hl = 0;
+    scn.pend = scn.song = scn.glide = 0;
     scn.gate = SCN_GATE_DEF;
     perf_gpat = scn.gate;
     for (s = 0; s < SCN_SLOTS; s++) {
