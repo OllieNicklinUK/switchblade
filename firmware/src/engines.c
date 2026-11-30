@@ -33,10 +33,11 @@ static inline void *eng_mem_of(uint32_t p);
 #include "eng_wave.c"           /* WAVE: the VOID WAVE plugin's voice (wavetables: tools/gen_void_tables.py) */
 #include "eng_cz.c"             /* CZ-Z (V2 Phase 1): the uPD933 voice, after MAME's upd933.cpp (Devin Acker, BSD-3-Clause) */
 #include "eng_jpz.c"            /* JP-Z (V2 Phase 3): the JP-8000's Super Saw, after the ESP2 microcode analysis */
-#include "eng_pro5.c"           /* PRO-5 (2026-11-29, replaces GW-Z): the Prophet-5, after Melodee's PROPHET (P1: a placeholder voice) */
+#include "eng_pro5.c"           /* PRO-5 (2026-11-29, replaces GW-Z): the Prophet-5, Melodee's PROPHET (Kerem Kilic) */
 #include "eng_micro.c"          /* MICRO (V2 Phase 4): after the Waldorf Microwave I, stepped 8-bit wavetables of our own */
 ENG_MEM_FITS("DRIFT", DRIFT_MEM);
 ENG_MEM_FITS("JPZ", JPZ_MEM);
+ENG_MEM_FITS("PRO5", P5_MEM);
 ENG_MEM_FITS("ACID", ACID_MEM);    /* (against the region, not against WAVE: ACID owes the pool nothing but its own size; the test pins that the pool did not grow) */
 
 static union {

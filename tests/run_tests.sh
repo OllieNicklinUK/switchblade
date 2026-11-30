@@ -390,6 +390,8 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "CZ-Z: LINE modes, CUT / DCWE / KEYF, the 8-step DCW envelope, RING, NOISE, the preset's slots, every preset sounds" "$OUT/cz_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/jpz_test" tests/jpz_test.c -lm
     run "JP-Z: the Super Saw's detune law and mix, free phases and their seeding, the filter, KTR, BAL, WID, UNISON, every preset sounds" "$OUT/jpz_test"
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/pro5_test" tests/pro5_test.c -lm
+    run "PRO-5: Melodee's Prophet-5 calibration (LFO rate / depth, It's a Prophet 5), both filters, self-oscillation, every preset, the offsets, unison" "$OUT/pro5_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/micro_test" tests/micro_test.c -lm
     run "MICRO: the tables, 64 stepped waves (no crossfade), WT, OSC2, GRIT, the EPOS sweep, the filter, KTR, RES stability" "$OUT/micro_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/regress" tests/regress.c -lm

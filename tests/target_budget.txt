@@ -12,7 +12,8 @@ drift_render 40029
 void_render 23757
 void_block_slow 921
 micro_render 169
-pro5_render 148
+pro5_render 0
+p5_samples 8794
 jpz_render 364
 cz_render 113
 cz_wave 18

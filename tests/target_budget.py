@@ -23,7 +23,8 @@ FUNCS = ["obx_render", "obx_render_f", "obx_render_p4", "obx_render_x",   # OB-Z
          "void_render", "void_block_slow",            # WAVE (eng_wave.c): the four specialised fast loops (LP24 / SVF x DRV), and the one
                                                     # out-of-line copy for a note's first 5 ms and a closing cutoff (Task 4.4)
          "micro_render",                            # MICRO (eng_micro.c, V2 Phase 4): two stepped 8-bit wavetable oscillators, GRIT, two SVFs
-         "pro5_render",                             # PRO-5 (eng_pro5.c, 2026-11-29; P1: the placeholder saw, P2: Melodee's Prophet)
+         "pro5_render", "p5_samples",               # PRO-5 (eng_pro5.c, Melodee's Prophet): the block's setup, the kernel (SRAM; FPU
+                                                    # opcodes invisible to this count: it guards the loops and the divides)
          "jpz_render",                              # JP-Z (eng_jpz.c, V2 Phase 3): 7 naive saws, OSC2, the HPF, two SVFs
          "cz_render", "cz_wave",                    # CZ-Z (eng_cz.c, V2 Phase 1): the two lines, and the uPD933 sample (cz_core.h: out of line, its divides)
          "slicer_track",

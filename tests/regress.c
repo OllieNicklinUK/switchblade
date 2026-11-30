@@ -38,7 +38,10 @@
 #define LIM_TAIL 6                /* AC peak of the last 0.25 s, after the voices are free and the FX rang out */
 #define LIM_TAIL_DC 2             /* its constant part: the master DC blocker settles to 0 (error feedback; it
                                    * used to leave up to +-31), what is left is the midpoint of the AC tail */
-#define FREE_CAP_S 12             /* the voices must be free this long after the last note-off */
+#define FREE_CAP_S 16             /* the voices must be free this long after the last note-off (2026-11-29: 12 -> 16 s for
+                                   * PRO-5: the Prophet's release is a time constant, 10000^(v/127) ms; Sequential's release
+                                   * 105 (UNI GLIDE, SOFT SWELL) is 2.0 s, -60 dB after ~14 s. The renders end when free,
+                                   * so no other render changed) */
 #ifndef TAIL_S
 #define TAIL_S 3                  /* FX tail rendered after the voices are free */
 #endif

@@ -30,7 +30,7 @@ CATS = {                                                         # per machine: 
     # the V2 machines (2026-11-17-eight-machines.md, section 8): all 50 count
     "JPZ": {"LEAD": 18, "ATMOS": 13, "KEYS": 10, "BASS": 9},            # 2026-11-20: 21 Roland JP-8000 factory + 29 Alan Marcero (tools/jpz_presets.py)
     "CZZ": {"KEYS": 22, "LEAD": 13, "ATMOS": 11, "BASS": 4},             # 2026-11-19: the Casio CZ-230S's tones (tools/czz_cz230s_presets.py)
-    "PRO5": {"KEYS": 11, "BRASS": 2, "LEAD": 12, "STRINGS": 6, "ATMOS": 7, "BASS": 12},   # 2026-11-29: 50 of Sequential's Prophet-5 v1.03 (the PRO-5 plan 3.4)
+    "PRO5": {"KEYS": 12, "BRASS": 3, "LEAD": 11, "STRINGS": 6, "ATMOS": 7, "BASS": 11},   # 50 of Sequential's Prophet-5 v1.03 (the PRO-5 plan 3.4; 11 swapped 2026-11-30)
     "MICRO": {"ATMOS": 18, "KEYS": 12, "LEAD": 10, "BASS": 10},
 }
 # the four 0.2-beta machines: CATS counts presets 0..31; 32..49 are placeholders until Phase 5 (placeholder() below)
@@ -79,6 +79,7 @@ def jpz_px(p):
     return out
 
 
+PRO5_NRAW = 57                                                   # PRO-5 (eng_pro5.c PRO5_RAW): native bytes 0..54, BEND, RETRIGGER
 DRIFT_CHOR = (0, 3)
 DRIFT_LX_DEF = [0, 0, 0, 0, 0, 0, 0, 0]                           # DRIFT_LX (eng_drift.c): HPF TYPE, LFO {set, RATE, WAVE, FADE}, LFO DEST PIT, FLT, octave                                              # DRIFT's chor: the Juno chorus, 0 OFF, 1 I, 2 II, 3 I+II (absent = 0)
 
@@ -234,6 +235,12 @@ def validate(m, pr, rng, errs):
                 check_range(errs, who, f"lx[{i}]", x, -64 if i in (5, 6) else 0, 3 if i == 0 else 5 if i == 7 else 127)
         if m == "PRO5":
             check_range(errs, who, "gbp", p.get("gbp"), 111, 588)   # Sequential's group / bank / program (the plan 3.4)
+            raw = p.get("raw", [])                                   # the program's native bytes (tools/pro5_presets.py)
+            if len(raw) != PRO5_NRAW:
+                errs.append(f"{who}: raw needs {PRO5_NRAW} bytes")
+            for i, v in enumerate(raw):
+                check_range(errs, who, f"raw[{i}]", v, 0, 255)
+            check_range(errs, who, "trim", p.get("trim", 0), -48, 24)   # its level trim, half dB (tools/pro5_presets.py TRIM)
         if m == "JPZ":
             x = p.get("px", {})
             for k, v in x.items():
@@ -344,6 +351,13 @@ def main():
     H += [f"static const uint8_t NANO_PX[][{len(NANO_KEYS)}] = {{   /* NANO (eng_acid.c acid_track_loaded; eng_sub.c NPX_*): model (0 the 303, 1 SUB), then SUB's",
           "    * TYPE, mono, glide, filter ADSR, key track, osc 1 level, osc 2 wave, semitones, PWM, velocity, LFO rate / pitch / cutoff, volume */"]
     H += [f'    {{{", ".join(str(p.get(k, 0)) for k in NANO_KEYS)}}},   /* {p["name"]} */' for p in sets["ACID"]]
+    H.append("};")
+    H += [f"static const uint8_t PRO5_RAW[][{PRO5_NRAW}] = {{   /* PRO-5 (eng_pro5.c): each preset's Sequential program, its native",
+          "    * bytes 0..54 (the panel), BEND, RETRIGGER (tools/pro5_presets.py; Sequential's patch data) */"]
+    H += [f'    {{{", ".join(str(v) for v in p["raw"])}}},   /* {p["name"]} */' for p in sets["PRO5"]]
+    H.append("};")
+    H += ["static const int8_t PRO5_TRIM[] = {   /* PRO-5: each preset's level trim, half dB (tools/pro5_presets.py TRIM) */"]
+    H += [f'    {p.get("trim", 0)},   /* {p["name"]} */' for p in sets["PRO5"]]
     H.append("};")
     H += [f"static const int16_t JPZ_PX[][{len(jpz_px({}))}] = {{   /* JP-Z (eng_jpz.c jpz_track_loaded): TYPE, FLT ENV {{LVL A D S R}}, PENV {{depth, A, D, dest}},",
           "    * OSC2 {wave, PW}, OSC2 FINE, SHIFT, AMP LEVEL, LFO {set, RATE, WAVE, TRIG, FADE}, LFO DEST PIT FLT AMP, GLIDE, matrix x 4 */"]
