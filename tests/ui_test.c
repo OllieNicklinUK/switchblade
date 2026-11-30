@@ -1760,6 +1760,14 @@ static int screen_on_palette(void)
             for (k = 0; k < n && tok[k] != TRIM[e].r[i].c; k++) ;
             if (k == n) tok[n++] = TRIM[e].r[i].c;
         }
+        {   /* the machines' rack colours (ui_rack.c RK_PLATE / RK_GLOW: the same in every palette). 2026-11-29: listed; OB-Z's
+             * glow on SCL's pages had passed only as a blend of JP-Z's theme and GW-Z's text, which PRO-5 took away */
+            uint16_t rk[2] = {RK_PLATE[e], RK_GLOW[e]};
+            for (i = 0; i < 2u && n < 96u; i++) {
+                for (k = 0; k < n && tok[k] != rk[i]; k++) ;
+                if (k == n) tok[n++] = rk[i];
+            }
+        }
     }
     for (i = 0; i < 240u * 240u; i++) {
         uint16_t c = swap16(host_screen[i]);
@@ -3173,7 +3181,7 @@ static int screen_has_text(const char *s)            /* a big card drew s as its
 }
 static int test_edit_big(void)
 {
-    static const char *const MLBL[NENGINES] = {"DETUNE", "POSITION", "DECAY", "DRIVE", "DETUNE", "DCW ENV", "ROTOR", "ENV POS"};
+    static const char *const MLBL[NENGINES] = {"DETUNE", "POSITION", "DECAY", "DRIVE", "DETUNE", "DCW ENV", "VINTAGE", "ENV POS"};
     int bad = 0;
     uint32_t e;
     for (e = 0; e < NENGINES; e++) {

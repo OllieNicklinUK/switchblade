@@ -34,9 +34,10 @@ typedef char rk_fits[RK_KY == 192 && RK_KH == 48 ? 1 : -1];
 /* the machines' rack colours (engine order): the faceplate and the glow of its windows. Defaults (2026-11-19), for the
  * user to review */
 static const uint16_t RK_PLATE[NENGINES] = {RGB(46, 78, 154), RGB(179, 104, 28), RGB(150, 156, 164), RGB(176, 32, 36),
-                                            RGB(31, 122, 140), RGB(150, 120, 200), RGB(143, 122, 30), RGB(31, 122, 90)};
+                                            RGB(31, 122, 140), RGB(150, 120, 200), RGB(120, 74, 40), RGB(31, 122, 90)};
 static const uint16_t RK_GLOW[NENGINES] = {RGB(127, 178, 255), RGB(255, 194, 122), RGB(225, 230, 236), RGB(255, 96, 88),
-                                           RGB(111, 240, 255), RGB(226, 206, 255), RGB(255, 227, 107), RGB(111, 255, 192)};
+                                           RGB(111, 240, 255), RGB(226, 206, 255), RGB(255, 132, 104), RGB(111, 255, 192)};
+/* (PRO-5, 2026-11-29, in GW-Z's olive / yellow: the Prophet's walnut plate and the red of its LEDs) */
 #define RK_BLACK RGB(0, 0, 0)
 #define RK_WHITE RGB(255, 255, 255)
 #define RK_GREEN RGB(47, 224, 106)
@@ -125,16 +126,10 @@ static void rk_icon(uint32_t e, int sub, int32_t x, int32_t y, uint16_t c)
         {0, 0, 5, 5, 5, 5, 5, 0, 0, 5, 5},            /* JUNO: a pulse */
         {5, 3, 1, 5, 2, 0, 4, 1, 5, 3, 0},            /* JP-Z: supersaw teeth */
         {5, 0, 3, 1, 2, 5, 0, 3, 1, 2, 5},            /* CZ-Z: phase distortion's resonance */
-        {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},            /* GW-Z: drawbars (below) */
+        {5, 2, 0, 4, 1, 5, 3, 0, 5, 2, 0},            /* PRO-5: a synced saw's sweep */
         {5, 5, 3, 3, 1, 1, 0, 0, 2, 2, 4},            /* MICRO: a stepped wavetable */
         {3, 1, 0, 1, 3, 5, 6, 5, 3, 1, 0}};           /* SUB: a sine */
     uint32_t k = sub ? NENGINES : e, i;
-    if (k == ENGI_GWZ) {
-        static const uint8_t H[6] = {4, 6, 3, 6, 2, 5};
-        for (i = 0; i < 6u; i++)
-            cv_rect(x + 1 + (int32_t)i * 3, y + 6 - H[i], 2, H[i], c);
-        return;
-    }
     for (i = 0; i + 1u < 11u; i++) {
         int32_t xa = (x + (int32_t)i * 2) * 8 + 4, xb = xa + 16;
         int32_t ya = (y + (W[k][i] > 5 ? 5 : W[k][i])) * 8 + 4, yb = (y + (W[k][i + 1u] > 5 ? 5 : W[k][i + 1u])) * 8 + 4;

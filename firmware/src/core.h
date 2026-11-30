@@ -23,7 +23,7 @@
 #define ENGI_DRIFT 3u            /* DRIFT (eng_drift.c) */
 #define ENGI_JPZ 4u              /* V2: JP-Z, the JP-8000 Super Saw (eng_jpz.c) */
 #define ENGI_CZZ 5u              /* V2: CZ-Z, Casio phase distortion (eng_cz.c) */
-#define ENGI_GWZ 6u              /* V2: GW-Z, ORGAN / VOX / ADD (eng_gwz.c) */
+#define ENGI_PRO5 6u             /* PRO-5, the Prophet-5 (eng_pro5.c; 2026-11-29: was GW-Z, whose saved parts now load as PRO-5) */
 #define ENGI_MICRO 7u            /* V2: MICRO, the Waldorf Microwave I (eng_micro.c) */
 #define UP_SLOTS 32u             /* user presets (upreset.c) */
 #define NELEM(a) (sizeof(a) / sizeof((a)[0]))
@@ -201,8 +201,8 @@ typedef struct {                 /* an engine (engines.c ENGINES[]; the eng_*.c 
     /* optional (2026-10-21, NANO's two models): per track, whether the engine runs its own envelope (else .ownenv) and its voice cap (else .poly) */
     int (*ownenv_of)(const struct track *t);
     uint8_t (*poly_of)(const struct track *t);
-    /* optional (V2, GW-Z after Quantum GammaWave): once a block, before the part's voices render (voice.c track_render):
-     * per-part values the voices share (an organ's bar gains and rotors, a spectrum's partial gains). NULL: none */
+    /* optional (V2; added for GW-Z, PRO-5's wheel LFO uses it): once a block, before the part's voices render (voice.c
+     * track_render): per-part values the voices share. NULL: none */
     void (*block)(struct track *t);
 } engine_t;
 

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
-/* Engine table: the eight machines OB-Z, WAVE, ACID, DRIFT, JP-Z, CZ-Z, GW-Z, MICRO (V2; order = PRESETS browsing order and the engine numbers
+/* Engine table: the eight machines OB-Z, WAVE, ACID, DRIFT, JP-Z, CZ-Z, PRO-5, MICRO (V2; order = PRESETS browsing order and the engine numbers
  * of the editor protocol), the factory patterns (SAVE > PHRASES) and the parts' sounds at power-on. */
 #include "dsp.c"
 #include "category.c"           /* the CAT_* numbers, and (with four_presets.h) every machine's 32 presets and their categories */
@@ -12,7 +12,7 @@ _Static_assert(NELEM(WAVE_PX) == NPRESET, "WAVE: 50 presets (WAVE_PX)");
 _Static_assert(NELEM(DRIFT_PX) == NPRESET && NELEM(NANO_PX) == NPRESET, "DRIFT_PX, NANO_PX: 50 presets");
 _Static_assert(NELEM(JPZ_PRESETS) == NPRESET && NELEM(JPZ_CAT) == NPRESET, "JPZ: 50 presets");
 _Static_assert(NELEM(CZZ_PRESETS) == NPRESET && NELEM(CZZ_CAT) == NPRESET && NELEM(CZ_PX) == NPRESET, "CZZ: 50 presets");
-_Static_assert(NELEM(GWZ_PRESETS) == NPRESET && NELEM(GWZ_CAT) == NPRESET && NELEM(GW_PX) == NPRESET, "GWZ: 50 presets");
+_Static_assert(NELEM(PRO5_PRESETS) == NPRESET && NELEM(PRO5_CAT) == NPRESET, "PRO5: 50 presets");
 _Static_assert(NELEM(MICRO_PRESETS) == NPRESET && NELEM(MICRO_CAT) == NPRESET, "MICRO: 50 presets");
 
 /* The parts' engine memory (1.5): a part plays one engine at a time, so the engines with per-part state
@@ -33,11 +33,10 @@ static inline void *eng_mem_of(uint32_t p);
 #include "eng_wave.c"           /* WAVE: the VOID WAVE plugin's voice (wavetables: tools/gen_void_tables.py) */
 #include "eng_cz.c"             /* CZ-Z (V2 Phase 1): the uPD933 voice, after MAME's upd933.cpp (Devin Acker, BSD-3-Clause) */
 #include "eng_jpz.c"            /* JP-Z (V2 Phase 3): the JP-8000's Super Saw, after the ESP2 microcode analysis */
-#include "eng_gwz.c"            /* GW-Z (V2 Phase 2): ORGAN / VOX / ADD, Quantum GammaWave's WHEEL, VOICE and ADDTV */
+#include "eng_pro5.c"           /* PRO-5 (2026-11-29, replaces GW-Z): the Prophet-5, after Melodee's PROPHET (P1: a placeholder voice) */
 #include "eng_micro.c"          /* MICRO (V2 Phase 4): after the Waldorf Microwave I, stepped 8-bit wavetables of our own */
 ENG_MEM_FITS("DRIFT", DRIFT_MEM);
 ENG_MEM_FITS("JPZ", JPZ_MEM);
-ENG_MEM_FITS("GWZ", GW_MEM);
 ENG_MEM_FITS("ACID", ACID_MEM);    /* (against the region, not against WAVE: ACID owes the pool nothing but its own size; the test pins that the pool did not grow) */
 
 static union {
@@ -58,7 +57,7 @@ static const engine_t *ENGINES_QUAL ENGINES[NENGINES] = {
     &ENG_DRIFT,                  /* 3 (ENGI_DRIFT) */
     &ENG_JPZ,                    /* 4 (ENGI_JPZ) */
     &ENG_CZZ,                    /* 5 (ENGI_CZZ) */
-    &ENG_GWZ,                    /* 6 (ENGI_GWZ) */
+    &ENG_PRO5,                   /* 6 (ENGI_PRO5; GW-Z until 2026-11-29) */
     &ENG_MICRO,                  /* 7 (ENGI_MICRO) */
 };
 

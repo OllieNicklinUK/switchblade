@@ -98,7 +98,7 @@ typedef struct {                 /* per voice (engine memory) */
 #define DRIFT_MEM (sizeof(drift_vc_t) * DRIFT_POLY + sizeof(chorus_t))   /* the voices, then the part's chorus */
 /* (ENG_MEM_FITS("DRIFT", DRIFT_MEM) is in engines.c, once eng_wave.c has defined VOID_MEM that ENG_MEM_PART needs) */
 
-static drift_vc_t *drift_vc(const track_t *t, const voice_t *v)
+static inline __attribute__((always_inline)) drift_vc_t *drift_vc(const track_t *t, const voice_t *v)   /* (inlined: drift_render is DSP_HOT) */
 {
     return (drift_vc_t *)ENG_MEM((uint32_t)(t - trk) % NPART) + (uint32_t)(v - t->v) % DRIFT_POLY;
 }
@@ -113,12 +113,12 @@ static chorus_t *drift_chorus(const track_t *t)
  * same thing a few operations cheaper: ACID's acid_hz calls fm_exp2f, and a second engine calling it from a hot function makes the
  * compiler inline it into acid_render, which changes that function's code and tests/target_budget.py's count of it (86 -> 3623, an
  * artefact: the count cannot decode FPU opcodes) for no gain here */
-static inline float drift_exp2f(float x) { return fm_expf(x * FM_LN2); }
+static inline __attribute__((always_inline)) float drift_exp2f(float x) { return fm_expf(x * FM_LN2); }
 
 /* the 4th-order polyBLEP residual of a step of height 2 (KR106Oscillators.h PolyBLEP): t the phase [0, 1), dt the increment.
  * 4 samples wide (2 before and 2 after the transition). Derived from the integrated cubic B-spline. rdt = 1 / dt, made once a block by the
  * caller: a divide per window hit (up to four a sample at a high note) is dearer than the multiply it replaces */
-static inline float drift_blep(float t, float dt, float rdt)
+static inline __attribute__((always_inline)) float drift_blep(float t, float dt, float rdt)
 {
     float dt2 = dt + dt;
     if (t < dt) {
@@ -175,11 +175,11 @@ static void drift_note_on(track_t *t, voice_t *v)
 }
 
 /* the piecewise MIX law (the plan's table): 0 sub, 64 saw, 127 pulse */
-static inline float drift_clamp01(float x) { return x < 0.0f ? 0.0f : x > 1.0f ? 1.0f : x; }
+static inline __attribute__((always_inline)) float drift_clamp01(float x) { return x < 0.0f ? 0.0f : x > 1.0f ? 1.0f : x; }
 
 /* the OTA input drive: a soft clip, linear to 0.66 (so DRV 0 and the quiet end of the knob are the donor's filter exactly), then the
  * last 0.34 of headroom taken by t - t^2/4 (slope 1 at the knee, 0 at the ceiling: smooth, no divide) */
-static inline float drift_drive(float u)
+static inline __attribute__((always_inline)) float drift_drive(float u)
 {
     float a = u < 0.0f ? -u : u, t;
     if (a <= 0.66f)
@@ -190,13 +190,17 @@ static inline float drift_drive(float u)
     return u < 0.0f ? -a : a;
 }
 
-static void drift_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+/* drift_render's clamp: dsp.c's, forced inline (from .ram_text a call out of line is beyond the call range: dsp.c DSP_HOT) */
+static inline __attribute__((always_inline)) int32_t drift_iclamp(int32_t v, int32_t lo, int32_t hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+/* from SRAM on the device (dsp.c DSP_HOT, PRO-5 plan P0): JUNO is the dearest machine per voice */
+static DSP_HOT void drift_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
     drift_vc_t *c = drift_vc(t, v);
     const int16_t *p = t->p;
-    int32_t mixp = clamp(p[P_E0], 0, 127), pwp = clamp(p[P_E1], 0, 127), cutq, drvp = clamp(p[P_E6], 0, 127);
-    float drft = (float)clamp(p[P_E2], 0, 127) * (1.0f / 127.0f), var = (float)clamp(p[P_E3], 0, 127) * (1.0f / 127.0f);
-    float ktr = (float)clamp(p[P_E7], 0, 127) * (1.0f / 127.0f), res = (float)clamp(p[P_E5], 0, 127) * (1.0f / 127.0f);
+    int32_t mixp = drift_iclamp(p[P_E0], 0, 127), pwp = drift_iclamp(p[P_E1], 0, 127), cutq, drvp = drift_iclamp(p[P_E6], 0, 127);
+    float drft = (float)drift_iclamp(p[P_E2], 0, 127) * (1.0f / 127.0f), var = (float)drift_iclamp(p[P_E3], 0, 127) * (1.0f / 127.0f);
+    float ktr = (float)drift_iclamp(p[P_E7], 0, 127) * (1.0f / 127.0f), res = (float)drift_iclamp(p[P_E5], 0, 127) * (1.0f / 127.0f);
     float gsaw, gpul, gsub, pw, pwn, effpw, cps, hz, hz0, dhz, cents, drive_g = 1.0f, drive_n = 1.0f;
     float amp, damp, lvl;
     int ft = p[P_FTYPE] < 0 || p[P_FTYPE] > 3 ? 0 : p[P_FTYPE];   /* (the track-persistent value of another engine's filter, 4 HP24 / 5 NOTCH: flat, not a hidden cut) */
@@ -240,7 +244,7 @@ static void drift_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
     {
         float e = (float)(m->pitch16 - 69 * 16) * (1.0f / 192.0f) + cents * (1.0f / 1200.0f);
         if (t->p[P_FM4_DEC])                       /* a KR-106 preset's octave switch (DRIFT_LX[7]: 0 none, else - 3 octaves) */
-            e += (float)(clamp(t->p[P_FM4_DEC], 1, 5) - 3);
+            e += (float)(drift_iclamp(t->p[P_FM4_DEC], 1, 5) - 3);
         hz = 440.0f * drift_exp2f(e);
         if (m->fine)
             hz *= 1.0f + (float)m->fine * (1.0f / 4096.0f);
@@ -249,7 +253,7 @@ static void drift_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
     cps = cps > 0.25f ? 0.25f : cps;
     /* ---- the cutoff: CUT and what ENV / LFO / the matrix added, on the display law, times keyboard tracking (C4 the zero point,
      * 127 = one octave per octave) and the variance, over the block from where the last one ended ---- */
-    cutq = clamp((int32_t)p[P_E4] * 256 + m->cutoff, 0, 127 * 256);
+    cutq = drift_iclamp((int32_t)p[P_E4] * 256 + m->cutoff, 0, 127 * 256);
     ci = cutq >> 8;
     {
         float a = (float)CUTOFF_HZ[ci], b = (float)CUTOFF_HZ[ci < 127 ? ci + 1 : 127], oct;

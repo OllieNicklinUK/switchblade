@@ -33,7 +33,7 @@
 #define BIG_UY 76                                       /* the unit's line (S capitals rows 79 .. 87) */
 
 static const char *const BIG_MLABEL[NENGINES] = {"DETUNE", "POSITION", "DECAY", "DRIVE",
-                                                 "DETUNE", "DCW ENV", "ROTOR", "ENV POS"};   /* (V2: JP-Z CZ-Z GW-Z MICRO) */   /* knob[3] spelled out
+                                                 "DETUNE", "DCW ENV", "VINTAGE", "ENV POS"};   /* (V2: JP-Z CZ-Z PRO-5 MICRO) */   /* knob[3] spelled out
                                                          * (the 4-letter edit[].label stays the MACHINE pages') */
 static uint32_t big_sig[2];
 

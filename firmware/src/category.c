@@ -14,7 +14,7 @@
 enum { CAT_NONE, CAT_BASS, CAT_LEAD, CAT_KEYS, CAT_BRASS, CAT_STRINGS, CAT_ATMOS, CAT_ACID, NCAT };
 static const char *const CAT_NAME[NCAT] = {"-", "BASS", "LEAD", "KEYS", "BRASS", "STRINGS", "ATMOS", "ACID"};
 /* the category a sound without one is listed under: its machine's main one (OB-Z LEAD, WAVE ATMOS, ACID, DRIFT BASS) */
-static uint32_t cat_of_engine(uint32_t e)   /* (V2: JP-Z LEAD, CZ-Z KEYS, GW-Z KEYS, MICRO ATMOS) */
+static uint32_t cat_of_engine(uint32_t e)   /* (V2: JP-Z LEAD, CZ-Z KEYS, PRO-5 KEYS, MICRO ATMOS) */
 {
     return e == 1u || e == 7u ? CAT_ATMOS : e == 2u ? CAT_ACID : e == 3u ? CAT_BASS : e == 5u || e == 6u ? CAT_KEYS : CAT_LEAD;
 }
@@ -22,7 +22,7 @@ static uint32_t cat_of_engine(uint32_t e)   /* (V2: JP-Z LEAD, CZ-Z KEYS, GW-Z K
 #ifndef UP_HOST
 #include "four_presets.h"        /* build/gen: OBX_ WAVE_ ACID_ DRIFT_ PRESETS[32] and _CAT[32], WAVE_PX[32] */
 static const uint8_t *const PRESET_CAT[NENGINES] = {OBX_CAT, WAVE_CAT, ACID_CAT, DRIFT_CAT,
-                                                    JPZ_CAT, CZZ_CAT, GWZ_CAT, MICRO_CAT};   /* per engine number */
+                                                    JPZ_CAT, CZZ_CAT, PRO5_CAT, MICRO_CAT};   /* per engine number */
 /* a preset's category is a hint for browsing: nothing else reads it */
 static uint32_t preset_cat(uint32_t e, uint32_t k)    /* factory preset k of engine e */
 {

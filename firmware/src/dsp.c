@@ -5,6 +5,18 @@
  * oscillator at amp = 1.0 (Q15 32767) contributes VOICE_FS. */
 #define VOICE_FS 24000           /* per-voice level: one voice peaks near -6 dBFS before the master */
 
+/* DSP_HOT (2026-11-29, PRO-5 plan P0): a machine's per-sample render loop that runs from SRAM on the device (.ram_text),
+ * as dsp_chorus.c's chorus_run does. From the XIP flash the instruction fetches stall (the old chorus cost about a quarter
+ * of the audio budget on a JUNO track; Melodee measured the same on its Prophet). Rules, checked by tools/build.py: such a
+ * function calls nothing (every helper inlines: .ram_text also holds the flash driver, which runs with the flash off), and
+ * XIP code reaches it only through a pointer (the engine table's .render), since RAM is beyond the 23-bit call range.
+ * RAMTEXT is 24 KiB (app.ld). On the host (Mach-O has no such section) an ordinary function */
+#if defined(__APPLE__)
+#define DSP_HOT __attribute__((noinline))
+#else
+#define DSP_HOT __attribute__((section(".ram_text"), noinline, used))
+#endif
+
 static inline int32_t mulq15(int32_t a, int32_t b) { return (a * b) >> 15; }
 /* a * k / 65536 without 64-bit: a up to 2^31, k Q16 */
 static inline int32_t mulq16(int32_t a, uint32_t k)

@@ -390,8 +390,6 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "CZ-Z: LINE modes, CUT / DCWE / KEYF, the 8-step DCW envelope, RING, NOISE, the preset's slots, every preset sounds" "$OUT/cz_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/jpz_test" tests/jpz_test.c -lm
     run "JP-Z: the Super Saw's detune law and mix, free phases and their seeding, the filter, KTR, BAL, WID, UNISON, every preset sounds" "$OUT/jpz_test"
-    $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/gwz_test" tests/gwz_test.c -lm
-    run "GW-Z: ORGAN / VOX / ADD by preset, descriptors, bars, percussion, rotor, the tone filter, vowels, partials and decay" "$OUT/gwz_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/micro_test" tests/micro_test.c -lm
     run "MICRO: the tables, 64 stepped waves (no crossfade), WT, OSC2, GRIT, the EPOS sweep, the filter, KTR, RES stability" "$OUT/micro_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/regress" tests/regress.c -lm

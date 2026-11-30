@@ -1,6 +1,6 @@
 # Switch Blade and MIDI
 
-Switch Blade has four tracks. Each track plays one of eight machines: OB-Z, WAVE, ACID, DRIFT, JP-Z, CZ-Z, GW-Z and MICRO
+Switch Blade has four tracks. Each track plays one of eight machines: OB-Z, WAVE, ACID, DRIFT, JP-Z, CZ-Z, PRO-5 and MICRO
 (V2: JP-Z to MICRO are still placeholder voices).
 Each track can play its own machine, drive an external synth, or do both.
 The same CC numbers work in both directions. A controller turning CC74 on channel 1 moves track 1's CUT.
@@ -89,7 +89,7 @@ Send Bank Select (CC0) first to choose the machine as well:
 
 | CC0 | Program Change picks |
 |---|---|
-| 0 OB-Z, 1 WAVE, 2 ACID, 3 DRIFT, 4 JP-Z, 5 CZ-Z, 6 GW-Z, 7 MICRO | that machine's preset 0..49. The track switches machine if it must. |
+| 0 OB-Z, 1 WAVE, 2 ACID, 3 DRIFT, 4 JP-Z, 5 CZ-Z, 6 PRO-5 (GW-Z in v0.3), 7 MICRO | that machine's preset 0..49. The track switches machine if it must. |
 | 8 | user preset slot 0..31 |
 | none | a preset of the machine the track already plays |
 

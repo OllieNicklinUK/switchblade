@@ -44,7 +44,7 @@ MACHINE_PALETTES = [
     # V2 placeholders (the UI phase samples the real panels): dark, each with its theme colour
     ("JP-Z",  (12, 14, 20),    (30, 34, 44),    (230, 232, 236), (80, 170, 255),  (255, 140, 60)),
     ("CZ-Z",  (13, 13, 16),    (24, 24, 29),    (236, 236, 236), (255, 104, 98),  (96, 156, 236)),
-    ("GW-Z",  (16, 12, 10),    (30, 24, 20),    (240, 228, 210), (230, 170, 80),  (246, 128, 88)),
+    ("PRO-5", (10, 9, 8),      (28, 24, 20),    (240, 232, 218), (200, 150, 90),  (232, 64, 52)),    # the Prophet: black panel, walnut, red LEDs
     ("MICRO", (8, 12, 18),     (22, 32, 44),    (226, 236, 242), (70, 200, 220),  (240, 200, 80)),
 ]
 PAL_TAG = 64                       # stored id = PAL_TAG + 10 (MACHINE's id in the earlier firmware's palette list)

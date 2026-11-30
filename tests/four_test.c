@@ -8,7 +8,7 @@ static int fails;
 
 static void test_engine_table(void)
 {
-    static const char *const NAME[8] = {"OB-Z", "WAVE", "NANO", "JUNO", "JP-Z", "CZ-Z", "GW-Z", "MICRO"};
+    static const char *const NAME[8] = {"OB-Z", "WAVE", "NANO", "JUNO", "JP-Z", "CZ-Z", "PRO-5", "MICRO"};
     uint32_t e;
     CHECK(NENGINES == 8u && NELEM(NAME) == NENGINES, "NENGINES %u", (unsigned)NENGINES);   /* (V2: the ids 0..7 are stored: never reordered) */
     for (e = 0; e < NENGINES; e++) {
@@ -23,7 +23,7 @@ static void test_engine_table(void)
     CHECK(ENGINES[ENGI_DRIFT]->knob[3] == P_E6, "DRIFT K4");
     CHECK(ENGINES[ENGI_JPZ]->knob[3] == P_E0, "JP-Z K4 (DTN)");
     CHECK(ENGINES[ENGI_CZZ]->knob[3] == P_E7, "CZ-Z K4 (DCW ENV)");
-    CHECK(ENGINES[ENGI_GWZ]->knob[3] == P_E7, "GW-Z K4 (ROTOR)");
+    CHECK(ENGINES[ENGI_PRO5]->knob[3] == P_E7, "PRO-5 K4 (VINTAGE)");
     CHECK(ENGINES[ENGI_MICRO]->knob[3] == P_E2, "MICRO K4 (ENV -> POS)");
     CHECK(ENGINES[ENGI_ACID]->poly == 1u, "ACID mono");
     {   /* NANO's SUB model (2026-10-21): the module's own envelopes, SUB_POLY voices; the 303 its own envelope, one */

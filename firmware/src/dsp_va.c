@@ -84,7 +84,7 @@ static void va_ladder_setup(va_ladder_t *f, int os, int span, float sr)
 }
 
 /* TrackInputEnv: the peak envelope follower for the noise suppression. peak = the oscillator's peak since the last call */
-static inline void va_ladder_env(va_ladder_t *f, float peak)
+static inline __attribute__((always_inline)) void va_ladder_env(va_ladder_t *f, float peak)
 {
     float a = fm_fabsf(peak), d = f->env * f->edec;
     f->env = a > d ? a : d;
@@ -96,7 +96,7 @@ static inline void va_ladder_env(va_ladder_t *f, float peak)
  * values that produce the measured peak heights. The polynomial reaches k = 3.42 at R = 127; a quadratic knee above fader
  * position 5.5 adds up to 0.35 to match the hardware curve's steep onset; a boost above fader position 9 pushes k past 4.0
  * for the self-oscillation onset. */
-static inline float va_res_k(float res)
+static inline __attribute__((always_inline)) float va_res_k(float res)
 {
     float r = res, r2 = r * r, r3 = r2 * r, r4 = r2 * r2;
     float k = 4.6265f * r + 4.3866f * r2 - 8.9869f * r3 + 3.3902f * r4, boost;
@@ -112,7 +112,7 @@ static inline float va_res_k(float res)
 /* Control-rate coefficient update. cutoff_hz and res (0..1, the slider); sr the BASE rate. Cached on the normalised cutoff
  * and res, so a held note pays only the noise level. Call once per base sample (the donor) or per few: the states are
  * coefficient-independent. */
-static void va_ladder_coeffs(va_ladder_t *f, float cutoff_hz, float res, float sr)
+static inline __attribute__((always_inline)) void va_ladder_coeffs(va_ladder_t *f, float cutoff_hz, float res, float sr)
 {
     float frq = cutoff_hz / (sr * 0.5f);
     float osf = (float)(f->os < 1 ? 1 : f->os), energy, se;
@@ -212,7 +212,7 @@ static void va_ladder_coeffs(va_ladder_t *f, float cutoff_hz, float res, float s
  *     f = 8 g xs w / (0.35 d),   df = (d^2 + 27 g (27 - 3 w)) / d^2,   so   y = y0 - 8 g xs w d / (0.35 (d^2 + 27 g (27 - 3 w)))
  * the same number with one divide, no cancellation, and about 19 operations a stage in place of 30. Saturated (|xs| > 3: tanh
  * = +-1, slope 0) the stage is s +- g / 0.35. */
-static inline float va_stage(float *s, float x, float h, float g1, float kg, float g27, float gk)
+static inline __attribute__((always_inline)) float va_stage(float *s, float x, float h, float g1, float kg, float g27, float gk)
 {
     float dxs = x - *s, xs = dxs * h, y;
     if (xs > 3.0f || xs < -3.0f) {
@@ -225,7 +225,7 @@ static inline float va_stage(float *s, float x, float h, float g1, float kg, flo
     return y;
 }
 
-static inline float va_ota_sat(float x)       /* the feedback OTA's tanh (Pade), clamped past +-3 */
+static inline __attribute__((always_inline)) float va_ota_sat(float x)       /* the feedback OTA's tanh (Pade), clamped past +-3 */
 {
     float x2;
     if (x > 3.0f)
@@ -246,7 +246,7 @@ static inline float va_ota_sat(float x)       /* the feedback OTA's tanh (Pade),
  * 4.8e-6 of the donor's peak over the 40 cases, against the exact path's 6.0e-6). It is taken on every tick of the 32 presets,
  * as shipped and with RES at 127 (counted, three-voice chords); a loud or self-oscillating filter falls back to the exact stage and its divide. */
 #define VA_A2MAX 0.04f
-static inline float va_stage_f(float *s, float x, float h, float g1nl, float t0, float c1, float c2, float c3)
+static inline __attribute__((always_inline)) float va_stage_f(float *s, float x, float h, float g1nl, float t0, float c1, float c2, float c3)
 {
     float dxs = x - *s, xs = dxs * h, w = xs * xs, y;
     if (w < 0.25f) {
@@ -320,7 +320,7 @@ static inline __attribute__((always_inline)) float va_ladder_tick(va_ladder_t *f
 
 /* n samples through the filter. The state is copied to locals for the run, so it and the coefficients stay in registers
  * (the same arithmetic as n calls of va_ladder_tick); only the four integrators and the noise seed change, so only they are written back */
-static void va_ladder_run(va_ladder_t *f, const float *x, float *y, int n)
+static inline __attribute__((always_inline)) void va_ladder_run(va_ladder_t *f, const float *x, float *y, int n)
 {
     va_ladder_t l = *f;
     int i;
@@ -373,7 +373,7 @@ static inline void va_hb_up(va_hb_t *h, float x, float *a, float *b)
 }
 
 /* 2 in (a the older sample), 1 out */
-static inline float va_hb_down(va_hb_t *h, float a, float b)
+static inline __attribute__((always_inline)) float va_hb_down(va_hb_t *h, float a, float b)
 {
     float s0 = b, s1 = a;
     int i;

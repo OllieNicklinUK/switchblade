@@ -26,13 +26,13 @@
 
 typedef union { float f; uint32_t u; int32_t i; } fm_bits_t;
 
-static inline float fm_fabsf(float x) { fm_bits_t b; b.f = x; b.u &= 0x7FFFFFFFu; return b.f; }
+static inline __attribute__((always_inline)) float fm_fabsf(float x) { fm_bits_t b; b.f = x; b.u &= 0x7FFFFFFFu; return b.f; }
 static inline float fm_minf(float a, float b) { return a < b ? a : b; }
 static inline float fm_maxf(float a, float b) { return a > b ? a : b; }
 static inline float fm_clampf(float x, float lo, float hi) { return x < lo ? lo : x > hi ? hi : x; }
 
 /* floor for |x| < 2^31 */
-static inline float fm_floorf(float x)
+static inline __attribute__((always_inline)) float fm_floorf(float x)
 {
     int32_t i = (int32_t)x;
     float f = (float)i;
@@ -40,7 +40,7 @@ static inline float fm_floorf(float x)
 }
 
 /* 2^n * 2^f for an integer n and |f| <= 0.5 (or a little more) */
-static inline float fm_exp2_nf(int32_t n, float f)
+static inline __attribute__((always_inline)) float fm_exp2_nf(int32_t n, float f)
 {
     fm_bits_t b;
     float p;
@@ -71,7 +71,7 @@ static inline float fm_exp2f(float x)
 }
 
 /* e^x with Cody-Waite reduction: x = n ln2 + r, so |x| * eps never reaches the result */
-static inline float fm_expf(float x)
+static inline __attribute__((always_inline)) float fm_expf(float x)
 {
     float n;
     if (x < -87.3f)
@@ -141,7 +141,7 @@ static inline float fm_tanhf(float x)
 }
 
 /* sin on [-pi, pi]: odd polynomial, degree 13 */
-static inline float fm_sin_pi(float x)
+static inline __attribute__((always_inline)) float fm_sin_pi(float x)
 {
     float x2 = x * x, p;
     p = 1.345176048e-10f;                      /* degree 13, fitted */
@@ -170,20 +170,20 @@ static inline float fm_cosf(float x)
 }
 /* tan on (-pi/2, pi/2), the filter-coefficient range: cos(x) = sin(pi/2 - |x|), which keeps
  * its relative accuracy next to the pole where cos is small */
-static inline float fm_tanf(float x)
+static inline __attribute__((always_inline)) float fm_tanf(float x)
 {
     float a = fm_fabsf(x), c = (1.57079637f - a) - 4.37113883e-8f;
     return fm_sin_pi(x) / fm_sin_pi(c);
 }
 
 /* sine of a phase in turns (0..1 = one cycle): the cheap oscillator form */
-static inline float fm_sin_turns(float ph)
+static inline __attribute__((always_inline)) float fm_sin_turns(float ph)
 {
     float x = ph - fm_floorf(ph + 0.5f);          /* [-0.5, 0.5) */
     return fm_sin_pi(x * FM_TWO_PI);
 }
 
-static inline float fm_sqrtf(float x)
+static inline __attribute__((always_inline)) float fm_sqrtf(float x)
 {
     fm_bits_t b;
     float y;
@@ -200,7 +200,7 @@ static inline float fm_sqrtf(float x)
 
 /* 1 / sqrt(x), x > 0: the seed and two Newton steps (rel 5e-6). For gains, not for values that are
  * shown or compared: fm_sqrtf keeps three. */
-static inline float fm_rsqrtf(float x)
+static inline __attribute__((always_inline)) float fm_rsqrtf(float x)
 {
     fm_bits_t b;
     float y;

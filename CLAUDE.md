@@ -3,7 +3,9 @@
 Switch Blade is custom firmware for the M-VAVE / Hügelton **FM-1** (JieLi AC79, 240×240 screen, 27 keys F3..G5,
 four knobs + SELECT / ALGORITHM / PRESETS, 14 buttons: FX SCL ENV LFO EDIT GLO HOME SAVE ARP SEQ PLAY REC OCT- OCT+;
 **there is no SHIFT button**). It descends from Felucca (Leo Kuroshita, GPL-3.0). V2 has **eight machines** (any four on the
-four parts): OB-Z, WAVE, NANO, JUNO, JP-Z, CZ-Z, GW-Z, MICRO, 50 presets each.
+four parts): OB-Z, WAVE, NANO, JUNO, JP-Z, CZ-Z, PRO-5, MICRO, 50 presets each. PRO-5 (engine 6) replaced GW-Z on
+2026-11-29 and is being ported from Melodee's Prophet-5 engine: plan `D:\Switchblade\2026-11-29-pro5-engine.md`
+(P0 and P1 done, P2..P5 to come).
 
 Read `docs/V2_BASELINE.md` (the change log, newest at the end) before changing anything.
 

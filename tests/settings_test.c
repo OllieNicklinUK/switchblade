@@ -4,7 +4,7 @@
 #include <string.h>
 #include <assert.h>
 #define __attribute__(x)
-#define NENGINES 8u                              /* (core.h, V2: OB-Z WAVE ACID DRIFT JP-Z CZ-Z GW-Z MICRO) */
+#define NENGINES 8u                              /* (core.h, V2: OB-Z WAVE ACID DRIFT JP-Z CZ-Z PRO-5 MICRO) */
 #define UP_SLOTS 32u
 static uint8_t fx_lowcut;
 static void fm1_led_key(unsigned k, int on) { (void)k; (void)on; }

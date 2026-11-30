@@ -279,7 +279,7 @@ static int v2_midi_test(void)
     /* PC IN OFF */
     set_engine_of(&trk[3], 0);
     menu_put(MI_PCIN, 1);
-    queued(0xB3, 0, ENGI_GWZ, 1); pc(3, 6); frame();
+    queued(0xB3, 0, ENGI_PRO5, 1); pc(3, 6); frame();
     ok = trk[3].eng_req == 0 && trk[3].preset != 6u && !ui.mpc[3] && !ui.mbank[3];
     menu_put(MI_PCIN, 0);
     pc(3, 6); frame();
@@ -797,8 +797,10 @@ static int test_cc_contract(void)
             bad += check(b, param_cc(t, ENGINES[e]->knob[k]) == CC_KNOB[k]);
         }
         bad += check("CC7", cc_param(t, CC_VOL) == P_LEVEL);
-        /* end to end: CC74 = 127 on channel e+1 puts CUT at its max */
-        midi_event(0xB0u, e, CC_CUT, 127);
+        /* end to end: CC74 = 127 on the track's channel puts CUT at its max (2026-11-29: was channel e+1, which ROUT CH1-4
+         * ignores for the V2 four: they passed on the value the part's earlier machine left, until PRO-5's max differed) */
+        t->p[P_E4] = track_desc(t, P_E4)->min;
+        midi_event(0xB0u, e % NTRK, CC_CUT, 127);
         snprintf(b, sizeof b, "%s CC74 127", ENGINES[e]->name);
         bad += check(b, t->p[P_E4] == track_desc(t, P_E4)->max);
     }

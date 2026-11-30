@@ -100,11 +100,11 @@ int main(int argc, char **argv)
                         snprintf(got[n++], 64, "%u-%u-%u p%u w%u %016llx", UE[b], UE[a], UE[b], pi, wait,
                                  (unsigned long long)useq(s3, 3, pi, wait));
                 }
-    /* V2: the four new machines (JP-Z keeps its saws' phases and its chorus in the region; CZ-Z, and until Phases 2 and 4
-     * GW-Z and MICRO, none) to and from each of the four: X-Y, Y-X and X-Y-X at preset 0, both waits. Appended: the
-     * 168 above stay as they were (the part alongside still plays the four) */
+    /* V2: the four new machines (JP-Z keeps its saws' phases and its chorus in the region; CZ-Z, MICRO and, until P2,
+     * PRO-5 none; GW-Z had this slot until 2026-11-29) to and from each of the four: X-Y, Y-X and X-Y-X at preset 0, both
+     * waits. Appended: the 168 above stay as they were (the part alongside still plays the four) */
     {
-        static const uint32_t VE[] = {ENGI_JPZ, ENGI_CZZ, ENGI_GWZ, ENGI_MICRO};
+        static const uint32_t VE[] = {ENGI_JPZ, ENGI_CZZ, ENGI_PRO5, ENGI_MICRO};
         for (w = 0; w < 2u; w++)
             for (a = 0; a < NELEM(VE); a++)
                 for (b = 0; b < UNE; b++) {

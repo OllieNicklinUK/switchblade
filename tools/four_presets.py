@@ -10,7 +10,7 @@ tools/wave_v2_presets.py from the VOID WAVE V2 plugin's factory set). The genera
 on any violation, so a build with a bad preset set fails: exactly 50 presets per machine (V2; 0..31 the shipped ones), the categories and their
 counts of the machine (CATS), unique names of at most 12 characters in the large font's glyphs (GLYPHS), every e[i]
 inside the engine's edit[i] range (RANGES: a copy of the engines' tables; WAVE's from void_tables.h).
-Writes <M>_PRESETS[50], <M>_CAT[50] (CAT_*, category.c) for OBX WAVE ACID DRIFT JPZ CZZ GWZ MICRO, WAVE_PX[50], DRIFT_PX[50] (DRIFT's chor) and NANO_PX[50] (model, ftype).
+Writes <M>_PRESETS[50], <M>_CAT[50] (CAT_*, category.c) for OBX WAVE ACID DRIFT JPZ CZZ PRO5 MICRO, WAVE_PX[50], DRIFT_PX[50] (DRIFT's chor) and NANO_PX[50] (model, ftype).
 """
 import re
 import sys
@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "presets" / "four"
 N = 50                                                           # V2: 50 per machine (0..31 as in 0.2-beta, 32..49 new)
 N_OLD = 32                                                       # the presets 0.2-beta shipped: their numbers never move
-MACHINES = ["OBX", "WAVE", "ACID", "DRIFT", "JPZ", "CZZ", "GWZ", "MICRO"]   # engine numbers 0..7 (core.h ENGI_*)
+MACHINES = ["OBX", "WAVE", "ACID", "DRIFT", "JPZ", "CZZ", "PRO5", "MICRO"]  # engine numbers 0..7 (core.h ENGI_*; 6 was GW-Z)
 CAT_ORDER = ["BASS", "LEAD", "KEYS", "BRASS", "STRINGS", "ATMOS", "ACID"]     # category.c: CAT_NONE = 0, then these
 CATS = {                                                         # per machine: category -> count (in this order)
     "OBX": {"BRASS": 8, "STRINGS": 8, "KEYS": 8, "LEAD": 8},
@@ -30,7 +30,7 @@ CATS = {                                                         # per machine: 
     # the V2 machines (2026-11-17-eight-machines.md, section 8): all 50 count
     "JPZ": {"LEAD": 18, "ATMOS": 13, "KEYS": 10, "BASS": 9},            # 2026-11-20: 21 Roland JP-8000 factory + 29 Alan Marcero (tools/jpz_presets.py)
     "CZZ": {"KEYS": 22, "LEAD": 13, "ATMOS": 11, "BASS": 4},             # 2026-11-19: the Casio CZ-230S's tones (tools/czz_cz230s_presets.py)
-    "GWZ": {"KEYS": 22, "ATMOS": 12, "LEAD": 10, "BASS": 6},
+    "PRO5": {"KEYS": 11, "BRASS": 2, "LEAD": 12, "STRINGS": 6, "ATMOS": 7, "BASS": 12},   # 2026-11-29: 50 of Sequential's Prophet-5 v1.03 (the PRO-5 plan 3.4)
     "MICRO": {"ATMOS": 18, "KEYS": 12, "LEAD": 10, "BASS": 10},
 }
 # the four 0.2-beta machines: CATS counts presets 0..31; 32..49 are placeholders until Phase 5 (placeholder() below)
@@ -42,7 +42,7 @@ RANGES = {                                                       # edit[0..7] mi
     "DRIFT": [PCT] * 8,
     "JPZ": [PCT, PCT, (-64, 63), (-24, 24), PCT, PCT, PCT, PCT],      # eng_stub.c ENG_JPZ (DTN MIX BAL OSC2 CUT RES KTR WID)
     "CZZ": [(0, 7), (0, 7), (0, 3), PCT, PCT, PCT, (0, 2), PCT],   # eng_cz.c ENG_CZZ (WAV1 WAV2 LINE DTN CUT KEYF MOD DCWE)
-    "GWZ": [PCT] * 8,                                              # eng_gwz.c ENG_GWZ: every slot 0..127 on its three models
+    "PRO5": [(-64, 63), (-24, 24)] + [(-64, 63)] * 6,               # eng_pro5.c ENG_PRO5 (MIX TUNB PW PMOD CUT RES LFO VINT): offsets on the program
     "MICRO": [(0, 15), PCT, (-64, 63)] + [PCT] * 5,                 # eng_micro.c ENG_MICRO (WT POS EPOS OSC2 CUT RES GRIT KTR)
 }
 WAVE_PX = dict(ftype=(0, 6), voice=(0, 3), detune=(0, 128), spread=PCT, glide=PCT, ldflt=(-64, 63), lsync=(0, 10),
@@ -79,7 +79,6 @@ def jpz_px(p):
     return out
 
 
-GW_MODELS = {"ORGAN": 0, "VOX": 1, "ADD": 2}                      # GW-Z (eng_gwz.c gw_track_loaded): model, then ORGAN's click
 DRIFT_CHOR = (0, 3)
 DRIFT_LX_DEF = [0, 0, 0, 0, 0, 0, 0, 0]                           # DRIFT_LX (eng_drift.c): HPF TYPE, LFO {set, RATE, WAVE, FADE}, LFO DEST PIT, FLT, octave                                              # DRIFT's chor: the Juno chorus, 0 OFF, 1 I, 2 II, 3 I+II (absent = 0)
 
@@ -233,10 +232,8 @@ def validate(m, pr, rng, errs):
                 errs.append(f"{who}: lx needs 8 values")
             for i, x in enumerate(lx[:8]):
                 check_range(errs, who, f"lx[{i}]", x, -64 if i in (5, 6) else 0, 3 if i == 0 else 5 if i == 7 else 127)
-        if m == "GWZ":
-            if p.get("model", "ORGAN") not in GW_MODELS:
-                errs.append(f"{who}: model is one of {', '.join(GW_MODELS)}")
-            check_range(errs, who, "click", p.get("click", 0), 0, 127)
+        if m == "PRO5":
+            check_range(errs, who, "gbp", p.get("gbp"), 111, 588)   # Sequential's group / bank / program (the plan 3.4)
         if m == "JPZ":
             x = p.get("px", {})
             for k, v in x.items():
@@ -347,9 +344,6 @@ def main():
     H += [f"static const uint8_t NANO_PX[][{len(NANO_KEYS)}] = {{   /* NANO (eng_acid.c acid_track_loaded; eng_sub.c NPX_*): model (0 the 303, 1 SUB), then SUB's",
           "    * TYPE, mono, glide, filter ADSR, key track, osc 1 level, osc 2 wave, semitones, PWM, velocity, LFO rate / pitch / cutoff, volume */"]
     H += [f'    {{{", ".join(str(p.get(k, 0)) for k in NANO_KEYS)}}},   /* {p["name"]} */' for p in sets["ACID"]]
-    H.append("};")
-    H += ["static const uint8_t GW_PX[][2] = {   /* GW-Z (eng_gwz.c gw_track_loaded): model (0 ORGAN 1 VOX 2 ADD), ORGAN's click */"]
-    H += [f'    {{{GW_MODELS[p.get("model", "ORGAN")]}, {p.get("click", 0)}}},   /* {p["name"]} */' for p in sets["GWZ"]]
     H.append("};")
     H += [f"static const int16_t JPZ_PX[][{len(jpz_px({}))}] = {{   /* JP-Z (eng_jpz.c jpz_track_loaded): TYPE, FLT ENV {{LVL A D S R}}, PENV {{depth, A, D, dest}},",
           "    * OSC2 {wave, PW}, OSC2 FINE, SHIFT, AMP LEVEL, LFO {set, RATE, WAVE, TRIG, FADE}, LFO DEST PIT FLT AMP, GLIDE, matrix x 4 */"]
