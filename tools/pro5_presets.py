@@ -55,13 +55,14 @@ KEEP = list(range(55)) + [86, 87]
 # each preset's level trim, half dB (eng_pro5.c PRO5_TRIM): the loudest ~93 ms of a held C4 (the preset audit's measure),
 # taken at a low LEVEL so the master limiter stays out of it, brought to the bank's median. Measured: the scratch
 # levels harness on tests/pro5_test.c play(); re-measure after a change of the engine or the picks
-TRIM = {   # measured 2026-11-30 (median 41.1 dB at LEVEL 30): the unison stacks sat 13..18 dB over it, into the limiter
+TRIM = {   # measured 2026-11-30 (median 41.1 dB at LEVEL 30): the unison stacks sat 13..18 dB over it, into the limiter;
+          # then the preset audit (tools/gen_preset_levels.py, LEVEL 100): LESLIED MUTED CLAV PWM PAD SYNC II TUMESCENT HI STRINGS raised
     "PROPHET 5": -1, "FOREVER": -1, "CLAVICLE": -3, "REED EP": 5, "WURLY": 10, "E.PIANO I": 2, "HARPSIVIBE": 2,
-    "PDG ORGAN": 3, "PULSEPLUCK": 2, "PRETTY PLK": 1, "LESLIED": 23, "MUTED CLAV": 17, "STAB BRASS": 11, "ICON BRASS": 3,
+    "PDG ORGAN": 3, "PULSEPLUCK": 2, "PRETTY PLK": 1, "LESLIED": 41, "MUTED CLAV": 31, "STAB BRASS": 11, "ICON BRASS": 3,
     "SOFT BRASS": 5, "NO WHINING": -26, "HUM ALONG": -27, "MORSE LEAD": -25, "SKREAMER": -27, "VELO RES": -9, "AGGRO": 2,
-    "SYNCHROTRL": 0, "SYNC II": 12, "UNI GLIDE": 7, "NAIVE MEL": -2, "CLARINET": 0, "REEDY PAD": 2, "80S HORROR": 0,
-    "SOFT SWELL": 4, "OLD STRING": -5, "LOW STRING": 8, "HI STRINGS": 11, "MIDNIGHT": 0, "INSTABLE": -1, "TANGERINE": -2,
-    "SYNC SWELL": -2, "CHORAL": 10, "PWM PAD": 19, "ORGONON": -4, "BASS FACE": -6, "TUMESCENT": 10, "FAT POLY": -4,
+    "SYNCHROTRL": 0, "SYNC II": 22, "UNI GLIDE": 7, "NAIVE MEL": -2, "CLARINET": 0, "REEDY PAD": 2, "80S HORROR": 0,
+    "SOFT SWELL": 4, "OLD STRING": -5, "LOW STRING": 8, "HI STRINGS": 20, "MIDNIGHT": 0, "INSTABLE": -1, "TANGERINE": -2,
+    "SYNC SWELL": -2, "CHORAL": 10, "PWM PAD": 30, "ORGONON": -4, "BASS FACE": -6, "TUMESCENT": 20, "FAT POLY": -4,
     "UPTIGHT": -4, "IMPACT": -25, "LAGOON": -10, "FEATURE": -27, "TIGHT BASS": -37, "BASSMENT": -9, "HOUSE MOVR": -22,
     "J3 808": -29,
 }

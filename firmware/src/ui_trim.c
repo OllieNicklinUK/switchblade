@@ -63,7 +63,13 @@ static const trim_t TRIM_DRIFT[] = {
 /* V2 placeholders until the UI phase: one rule under the header in the machine's theme colour */
 static const trim_t TRIM_JPZ[] = {{TG_HEAD, 0, 22, 240, 1, RGB(0x50, 0xaa, 0xff)}};
 static const trim_t TRIM_CZZ[] = {{TG_HEAD, 0, 22, 240, 1, RGB(0xe6, 0x46, 0x46)}};
-static const trim_t TRIM_PRO5[] = {{TG_HEAD, 0, 22, 240, 1, RGB(0xc8, 0x96, 0x5a)}};   /* (the Prophet's walnut) */
+/* PRO-5 (P4): the Prophet-5's walnut cheeks as a band along the header's top, its rule under the header, the band again
+ * under EDIT's header (as JUNO's bands) */
+#define P5_WALNUT RGB(0xc8, 0x96, 0x5a)
+static const trim_t TRIM_PRO5[] = {
+    {TG_HEAD, 0, 0, 240, 3, P5_WALNUT}, {TG_HEAD, 0, 22, 240, 1, P5_WALNUT},
+    {TG_EDIT, 0, 24, 240, 3, P5_WALNUT},
+};
 static const trim_t TRIM_MICRO[] = {{TG_HEAD, 0, 22, 240, 1, RGB(0x46, 0xc8, 0xdc)}};
 /* by engine (ENGI_OBX .. ENGI_MICRO), the palette's trim index - 1 (gfx.c palette_set) */
 static const struct { const trim_t *r; uint8_t n; } TRIM[NENGINES] = {

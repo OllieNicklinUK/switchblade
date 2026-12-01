@@ -453,6 +453,7 @@ static int page_visible(uint32_t i)
         return 0;
     if (PAGES[i].id[0] == P_FM1_ATK)                  /* FLT ENV: WAVE's filter envelope, NANO's SUB model's (2026-10-21) */
         return TSEL->eng_req % NENGINES == ENGI_WAVE || TSEL->eng_req % NENGINES == ENGI_JPZ ||   /* (JP-Z: the JP's filter envelope) */
+               TSEL->eng_req % NENGINES == ENGI_PRO5 ||   /* (PRO-5: the Prophet's filter envelope, P4) */
                (TSEL->eng_req % NENGINES == ENGI_ACID && sub_on(TSEL));
     if (PAGES[i].id[0] == P_FM2_ATK)                  /* NOISE (V2): WAVE's noise */
         return TSEL->eng_req % NENGINES == ENGI_WAVE;

@@ -32,6 +32,7 @@ static void part_reset(void)
 }
 /* preset k on part 1 (as PRESETS loads it), the sends off, edits applied; C4 held ~1 s, then released */
 static int rel_short;                             /* the freed check: ENV REL short (the Prophet's releases run to seconds) */
+static int fenv_dec = -1;                         /* >= 0: the FLT ENV page's DEC set to it after the load */
 static meas_t play(uint32_t k, uint32_t note, const int16_t *e, int ed_flt)
 {
     meas_t r = {0, 0, 0, 0, 1469598103934665603ull, 0, 1};
@@ -47,6 +48,8 @@ static meas_t play(uint32_t k, uint32_t note, const int16_t *e, int ed_flt)
     trk[0].p[P_ED_FLT] = (int16_t)ed_flt;
     if (rel_short)
         trk[0].p[P_REL] = 30;                     /* (-60 dB in ~60 ms) */
+    if (fenv_dec >= 0)
+        trk[0].p[P_FM1_DEC] = (int16_t)fenv_dec;
     trk_note_on(&trk[0], note, 100);
     for (b = 0; b < NB; b++) {
         int32_t o[2 * CTL];
@@ -234,6 +237,28 @@ int main(void)
         }
         check("ENV (the filter envelope's amount) changes the sound", play(0, 60, e, 30).h != base.h);
         check("0 everywhere is the program: the same render twice", play(0, 60, e, 0).h == base.h);
+        {   /* P4: the FLT ENV page (P_FM1_*) holds the program's filter envelope and moves the sound */
+            int ok = 1;
+            for (k = 0; k < NPRESET; k++) {
+                const uint8_t *row = PRO5_RAW[k];
+                part_reset();
+                host_preset(&trk[0], ENGI_PRO5, k);
+                ok &= trk[0].p[P_FM1_ATK] == (row[P5_ATTACK_FILTER] > 127u ? 127 : row[P5_ATTACK_FILTER]) &&
+                      trk[0].p[P_FM1_DEC] == (row[P5_DECAY_FILTER] > 127u ? 127 : row[P5_DECAY_FILTER]) &&
+                      trk[0].p[P_FM1_SUS] == (row[P5_SUSTAIN_FILTER] > 127u ? 127 : row[P5_SUSTAIN_FILTER]) &&
+                      trk[0].p[P_FM1_REL] == (!row[P5_RELEASE_ON] ? 16 : row[P5_RELEASE_FILTER] > 127u ? 127 : row[P5_RELEASE_FILTER]);
+            }
+            check("FLT ENV: a preset load writes its program's filter envelope (RELEASE off: 16)", ok);
+        }
+        {
+            meas_t a = play(0, 60, e, 0), b2;
+            part_reset();
+            host_preset(&trk[0], ENGI_PRO5, 0);
+            fenv_dec = 20;
+            b2 = play(0, 60, e, 0);
+            fenv_dec = -1;
+            check("FLT ENV: its DEC changes the sound (It's a Prophet 5's filter sweep)", a.h != b2.h);
+        }
     }
     {   /* unison: a unison program plays UNISON with its count; the voices of a POLY one: the five */
         int found = 0, ok = 1;

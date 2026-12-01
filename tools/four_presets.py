@@ -240,7 +240,7 @@ def validate(m, pr, rng, errs):
                 errs.append(f"{who}: raw needs {PRO5_NRAW} bytes")
             for i, v in enumerate(raw):
                 check_range(errs, who, f"raw[{i}]", v, 0, 255)
-            check_range(errs, who, "trim", p.get("trim", 0), -48, 24)   # its level trim, half dB (tools/pro5_presets.py TRIM)
+            check_range(errs, who, "trim", p.get("trim", 0), -48, 48)   # its level trim, half dB (tools/pro5_presets.py TRIM)
         if m == "JPZ":
             x = p.get("px", {})
             for k, v in x.items():

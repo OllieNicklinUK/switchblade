@@ -465,8 +465,9 @@ static int32_t pro5_amp(const track_t *t, const voice_t *v)
     const int16_t *tp = t->p;
     float a, g;
     s->f0 = s->f1;
-    s->f1 = p5_env_tick(&s->filter, v->gate, q[P5_ATTACK_FILTER], q[P5_DECAY_FILTER], q[P5_SUSTAIN_FILTER],
-                        q[P5_RELEASE_ON] ? q[P5_RELEASE_FILTER] : 16u, s->env_drift, !q[P5_FILTER_REV]);
+    s->f1 = p5_env_tick(&s->filter, v->gate, (uint32_t)clamp(tp[P_FM1_ATK], 0, 127), (uint32_t)clamp(tp[P_FM1_DEC], 0, 127),
+                        (uint32_t)clamp(tp[P_FM1_SUS], 0, 127), (uint32_t)clamp(tp[P_FM1_REL], 0, 127), s->env_drift,
+                        !q[P5_FILTER_REV]);   /* (the FLT ENV page: the preset writes the program's, pro5_track_loaded) */
     a = p5_env_tick(&s->amp, v->gate, (uint32_t)clamp(tp[P_ATK], 0, 127), (uint32_t)clamp(tp[P_DEC], 0, 127),
                     (uint32_t)clamp(tp[P_SUS], 0, 127), (uint32_t)clamp(tp[P_REL], 0, 127), s->env_drift, 0);
     g = a * (q[P5_VEL_AMP] ? (float)v->mvel * (1.0f / 127.0f) : 1.0f) * (1.0f + (float)s->amp_drift * (1.0f / 32768.0f));
@@ -545,6 +546,12 @@ static void pro5_track_loaded(track_t *t)
     t->p[P_PRIO] = row[P5_RAW_RETRIGGER] < 2u ? 1 : 0;
     t->p[P_DETUNE] = (int16_t)(clamp(row[P5_UNISON_DETUNE], 0, 7) * 127 / 7);
     t->p[P_ALLOC] = 1;
+    /* the filter envelope on the FLT ENV page (P4): the program's, its release 16 with the RELEASE switch off (as the amp's
+     * REL on the ENV page, tools/pro5_presets.py) */
+    t->p[P_FM1_ATK] = (int16_t)(row[P5_ATTACK_FILTER] > 127u ? 127 : row[P5_ATTACK_FILTER]);
+    t->p[P_FM1_DEC] = (int16_t)(row[P5_DECAY_FILTER] > 127u ? 127 : row[P5_DECAY_FILTER]);
+    t->p[P_FM1_SUS] = (int16_t)(row[P5_SUSTAIN_FILTER] > 127u ? 127 : row[P5_SUSTAIN_FILTER]);
+    t->p[P_FM1_REL] = (int16_t)(!row[P5_RELEASE_ON] ? 16 : row[P5_RELEASE_FILTER] > 127u ? 127 : row[P5_RELEASE_FILTER]);
 }
 
 static const engine_t ENG_PRO5 = {
