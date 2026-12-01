@@ -287,6 +287,9 @@ static void turn(uint32_t role, int32_t s)
     frame();
     host_ticks += 200000u;                        /* (no knob acceleration between the turns) */
 }
+/* (2.0, ui_input.c wide_steps) a wide value's steps for a turn of n detents starting from rest: 3 every 2, toward zero */
+static int32_t wide(int32_t n) { return n * 3 / 2; }
+static void knob_rest(void) { fm1_ms += 200u; }   /* (past WIDE_REST: the next turn starts from rest) */
 static void stop_transport(void) { transport_req = 0; song.playing = 0; }
 static int16_t stored_param(uint32_t slot, uint32_t track, uint32_t id)
 {
@@ -977,10 +980,10 @@ static int test_tracks(void)
     bad += check("#94 MIXER: SAVE held undoes it", trk[0].preset == before.preset && !memcmp(trk[0].p, before.p, sizeof before.p));
     turn(EN_K4, 1);
     bad += check("MIXER KNOB 4 right: MUTE ON (the selected track stays)", trk[0].p[P_MUTE] == 1 && song.sel == 0);
-    turn(EN_K1, -3);
-    bad += check("KNOB 1 changes LEVEL only (MUTE stays)", trk[0].p[P_MUTE] == 1 && trk[0].p[P_LEVEL] == before.p[P_LEVEL] - 3);
-    turn(EN_K2, 2);
-    bad += check("KNOB 2 changes PAN", trk[0].p[P_PAN] == before.p[P_PAN] + 2);
+    knob_rest(); turn(EN_K1, -3);
+    bad += check("KNOB 1 changes LEVEL only (MUTE stays)", trk[0].p[P_MUTE] == 1 && trk[0].p[P_LEVEL] == before.p[P_LEVEL] + wide(-3));
+    knob_rest(); turn(EN_K2, 2);
+    bad += check("KNOB 2 changes PAN", trk[0].p[P_PAN] == before.p[P_PAN] + wide(2));
     turn(EN_K4, -1);
     bad += check("MIXER KNOB 4 left: MUTE OFF", trk[0].p[P_MUTE] == 0);
     turn(EN_ALGO, 1);
@@ -2051,14 +2054,14 @@ static int test_roll(void)
     /* retarget: a change mid-roll restarts from the value it was going to; a fast turn snaps */
     ui_power_on(); song.g[G_TUNE] = 1; roll_settle();
     turn(EN_K4, 1); frame(); frame(); frame();
-    turn(EN_K4, 1);
+    knob_rest(); turn(EN_K4, 1);                        /* (2.0: from rest, one step; ui.frame, not the ms, times the roll) */
     ok = song.g[G_TUNE] == 3 && str_eq(ui.roll[3].from, "2") && (uint8_t)(ui.frame - ui.roll[3].t0) == 0;
     for (n = 1; ui.roll[3].from[0] && n < 20u; n++) frame();
     ok &= n == ROLL_FRAMES && roll_static_now();
     bad += check("roll: a change mid-roll retargets (from the last value, restarted) and ends static", ok);
     ui_power_on(); song.g[G_TUNE] = 1; roll_settle();
-    turn(EN_K4, 1); turn(EN_K4, 1);
-    ok = song.g[G_TUNE] == 3 && !ui.roll[3].from[0] && roll_static_now();
+    turn(EN_K4, 1); turn(EN_K4, 1);                     /* (2.0: a turn on a wide value: 1, then 2) */
+    ok = song.g[G_TUNE] == 4 && !ui.roll[3].from[0] && roll_static_now();
     bad += check("roll: a change within 40 ms of the last one snaps (a fast turn)", ok);
 
     /* snaps: another shape, a name, the page, the track, the palette, ui.force */
@@ -2346,18 +2349,18 @@ static int test_page_cycles(void)
     want = ref[3]; step_set_chance(&want, 50);
     ok &= steps_but(TSEL, ref, 3, &want) && auto_cur() == EVC(EVK_CHANCE, 3) && msg_is("CHANCE ADDED") && !motion_count(TSEL);
     bad += check("AUTOMATION + ADD CHANCE: step 4's CHANCE 50 %, nothing else; its row selected", ok);
-    turn(EN_K4, 10);
-    want = ref[3]; step_set_chance(&want, 60);
+    knob_rest(); turn(EN_K4, 10);                       /* (2.0: a wide value, 10 detents from rest: 15) */
+    want = ref[3]; step_set_chance(&want, 50 + wide(10));
     ok = steps_but(TSEL, ref, 3, &want);
     turn(EN_K2, 1);                                     /* to step 5 (at its default): step 4 back to 100 % */
-    want = ref[4]; step_set_chance(&want, 60);
+    want = ref[4]; step_set_chance(&want, 50 + wide(10));
     ok &= steps_but(TSEL, ref, 4, &want) && auto_cur() == EVC(EVK_CHANCE, 4);
     bad += check("  KNOB 4 the CHANCE, KNOB 2 moves it to the next step (the old one back to 100 %)", ok);
     hold(B_SAVE);
-    want = ref[3]; step_set_chance(&want, 60);
+    want = ref[3]; step_set_chance(&want, 50 + wide(10));
     ok = steps_but(TSEL, ref, 3, &want) && !memcmp(TSEL->p, p0, sizeof p0);
     hold(B_SAVE);
-    want = ref[4]; step_set_chance(&want, 60);
+    want = ref[4]; step_set_chance(&want, 50 + wide(10));
     ok &= steps_but(TSEL, ref, 4, &want) && !memcmp(TSEL->p, p0, sizeof p0);
     bad += check("  SAVE held: the move undone (the sound and LEN untouched); held again: redone", ok);
     turn(EN_K4, 1000);                                  /* back at 100 %: the row stays while edited */
@@ -2477,8 +2480,8 @@ static int test_product_ux(void)
     ok = 1;
     for (i = 0; i < 8u; i++) { open_family(FAM_EDIT); ok &= page_visible(ui.page) && !(cur_page()->id[0] >= P_FM1_ATK && cur_page()->id[0] <= P_FM4_LEVEL); }
     bad += check("OB-Z: no operator / FLT ENV page (P_FM1_ATK..: WAVE's FLT ENV only)", ok);
-    ui_power_on(); go_auto_add(EV_CHANCE, 0); press(B_OCTUP); turn(EN_K4, 15);
-    bad += check("CHANCE is per step and starts at backward-compatible 100 percent", step_chance(&TSEL->step[0]) == 65 && step_chance(&TSEL->step[1]) == 100);
+    ui_power_on(); go_auto_add(EV_CHANCE, 0); press(B_OCTUP); knob_rest(); turn(EN_K4, 15);
+    bad += check("CHANCE is per step and starts at backward-compatible 100 percent", step_chance(&TSEL->step[0]) == 50 + wide(15) && step_chance(&TSEL->step[1]) == 100);
     turn(EN_K4, -1000); ok = step_chance(&TSEL->step[0]) == 0;
     turn(EN_K4, 1000); ok &= step_chance(&TSEL->step[0]) == 100;
     bad += check("CHANCE controls clamp to 0..100 without changing adjacent steps", ok);
@@ -2761,8 +2764,8 @@ static int test_layer(void)
     btn_down(B_FX); key_down(white(8)); frame();
     ok = ui.layer == LAYER_FX && !gates() && mo_w == mo && perf_held == PF_BIT(PF_OUP);
     perf_begin(CTL);                                    /* (an audio block: OCT UP runs, KNOB 4 is SHIMR) */
-    turn(EN_K4, 40);
-    ok &= perf_k[3] == 40;
+    knob_rest(); turn(EN_K4, 40);
+    ok &= perf_k[3] == wide(40);
     key_up(white(8)); key_down(white(9)); frame();
     ok &= perf_held == PF_BIT(PF_ODN) && !gates() && mo_w == mo;
     key_up(white(9)); key_down(white(10)); frame();
@@ -2814,8 +2817,8 @@ static int test_layer(void)
         int16_t atk = TSEL->p[P_ATK];
         uint32_t ev = motion.count;
         btn_down(B_FX); frame();
-        turn(EN_K1, -12); turn(EN_K2, 30);
-        ok = perf_k[0] == -12 && perf_k[1] == 30 && TSEL->p[P_ATK] == atk && motion.count == ev && ui.layer == LAYER_FX;
+        knob_rest(); turn(EN_K1, -12); turn(EN_K2, 30);
+        ok = perf_k[0] == wide(-12) && perf_k[1] == wide(30) && TSEL->p[P_ATK] == atk && motion.count == ev && ui.layer == LAYER_FX;
         turn(EN_PRESET, 3);
         ok &= user_of(TSEL) == UP_SLOTS && TSEL->preset == trk[0].preset;
         btn_up(B_FX); frame();
@@ -3736,8 +3739,8 @@ static int test_quick_layers(void)
         int16_t l2 = trk[2].p[P_LEVEL], atk = TSEL->p[P_ATK];
         go_title("ENV");
         btn_down(B_GLO); frame();
-        turn(EN_K3, -10);
-        ok = trk[2].p[P_LEVEL] == l2 - 10 && TSEL->p[P_ATK] == atk && ui.layer == LAYER_GLO;
+        knob_rest(); turn(EN_K3, -10);
+        ok = trk[2].p[P_LEVEL] == l2 + wide(-10) && TSEL->p[P_ATK] == atk && ui.layer == LAYER_GLO;
         key_down(black(0)); frame(); key_up(black(0)); frame();
         ok &= trk[0].p[P_MUTE] == 1 && song.octave == 0;
         oct_back();
@@ -6022,9 +6025,9 @@ static int test_layer_knob_race(void)
                          lk_same(LL[l] == LAYER_EDIT && k == 2u ? 0u : LL[l]) && song.sel == 0u &&
                          !perf_k[0] && !perf_k[1] && !perf_k[2] && !perf_k[3];
                     if (LL[l] == LAYER_FX)                  /* the layer's own control moved */
-                        ok &= a1.k[k] == 3;
+                        ok &= a1.k[k] == wide(3);
                     else if (LL[l] == LAYER_GLO)
-                        ok &= a1.p[k][P_LEVEL] == lk_p[k][P_LEVEL] - 3;
+                        ok &= a1.p[k][P_LEVEL] == lk_p[k][P_LEVEL] + wide(-3);
                     else if (LL[l] == LAYER_SCL)
                         ok &= a1.p[0][LY_SCL.id[k]] != lk_p[0][LY_SCL.id[k]];
                     else if (k < 2u)                        /* (EDIT KNOB 3 FAV: a mark, KNOB 4 nothing) */
@@ -6071,7 +6074,7 @@ static int test_layer_knob_race(void)
         for (i = 0; i < 5u; i++) { rc_enc(EN_K1, 1, 1); frame(); }
         frame();
         btn_up(B_FX); frames(400);
-        ok = perf_k[0] == 5 && *vp == c && song.sel == 0u;
+        ok = perf_k[0] == wide(5) && *vp == c && song.sel == 0u;
         btn_down(B_FX); frames(560); press(B_OCTDN); btn_up(B_FX); frames(400);
         ok &= !perf_k[0] && *vp == c && song.sel == 0u;
     }
@@ -6374,8 +6377,8 @@ static int test_layer_lock(void)
         int16_t l0 = trk[0].p[P_LEVEL];
         key_down(black(1)); frame(); key_up(black(1)); frame();
         ok = trk[1].p[P_MUTE] == 1 && !gates() && mo_w == mo;
-        turn(EN_K1, 3);
-        ok &= trk[0].p[P_LEVEL] == l0 + 3 && str_eq(cur_page()->title, "ENV");
+        knob_rest(); turn(EN_K1, 3);
+        ok &= trk[0].p[P_LEVEL] == l0 + wide(3) && str_eq(cur_page()->title, "ENV");
         press(B_OCTDN);                                 /* OCT-: the mix put back, still locked */
         ok &= !trk[1].p[P_MUTE] && trk[0].p[P_LEVEL] == l0 && msg_is("MIX PUT BACK") && ui.lock == LAYER_GLO;
     }
@@ -6387,8 +6390,8 @@ static int test_layer_lock(void)
     ok = (perf_held & PF_BIT(PF_LPF)) && !gates();
     key_up(white(4)); frame();
     ok &= !(perf_held & PF_BIT(PF_LPF));
-    turn(EN_K2, 20);
-    ok &= perf_k[1] == 20;
+    knob_rest(); turn(EN_K2, 20);
+    ok &= perf_k[1] == wide(20);
     press(B_FX); frames(16);
     ok &= !ui.lock && !perf_k[1];                      /* (closed: the macros snap back, as FX let go) */
     bad += check("  FX locked: a key's effect while held, KNOB 2 CRUSH; closed: the macros snap back", ok);
@@ -6814,12 +6817,12 @@ static int test_fx_latch(void)
     uint32_t lpf = white(4), m1 = black(0);
     ui_power_on();
     btn_down(B_FX); frame();
-    turn(EN_K4, 5);  ok = perf_k[3] == 0;                         /* DEPTH 100 %: right stays at 100 */
-    turn(EN_K4, -30); ok &= perf_k[3] == 30;                      /* left: 70 % */
-    turn(EN_K4, 10); ok &= perf_k[3] == 20;                       /* right: 80 % */
+    knob_rest(); turn(EN_K4, 5);  ok = perf_k[3] == 0;                         /* DEPTH 100 %: right stays at 100 */
+    knob_rest(); turn(EN_K4, -30); ok &= perf_k[3] == wide(30);                      /* left: 70 % */
+    knob_rest(); turn(EN_K4, 10); ok &= perf_k[3] == wide(30) - wide(10);                       /* right: 80 % */
     perf_map_put(fx_keys, 8, PF_OUP); frame();                    /* (G.5: OCT UP off the default map; mapped on G4) */
     key_down(white(8)); frame(); perf_begin(CTL);                 /* OCT UP: KNOB 4 is SHIMR, right is more */
-    turn(EN_K4, 10); ok &= perf_k[3] == 30;
+    knob_rest(); turn(EN_K4, 10); ok &= perf_k[3] == wide(30);
     key_up(white(8)); frame(); btn_up(B_FX); frame();
     memset(fx_keys, 0, 10); frame();
     bad += check("#40 FX + KNOB 4: DEPTH rises to the right, falls to the left; SHIMR (OCT UP) rises to the right",
@@ -6835,11 +6838,11 @@ static int test_fx_latch(void)
     fx_latch = 1;
     frame();                                                      /* (ui_input hands the setting to the ISR) */
     btn_down(B_FX); key_down(lpf); frame(); key_up(lpf); frame();
-    turn(EN_K2, 30);
+    knob_rest(); turn(EN_K2, 30);
     ok = perf_latched == PF_BIT(PF_LPF) && !perf_held && ui.layer == LAYER_FX && str_eq(layer_head(), "[FX] LATCH") &&
          (layer_leds(0) >> lpf) & 1u;
     btn_up(B_FX); frame();
-    ok &= perf_latched == PF_BIT(PF_LPF) && perf_k[1] == 30 && !ui.layer;
+    ok &= perf_latched == PF_BIT(PF_LPF) && perf_k[1] == wide(30) && !ui.layer;
     ok &= perf_begin(CTL) && (perf_act & PF_BIT(PF_LPF));                 /* it runs with nothing held */
     bad += check("  FX LATCH ON: FX + C4 latches LPF, CRUSH stays at 30 after FX is let go", ok);
     ui_leds();
@@ -6860,9 +6863,9 @@ static int test_fx_latch(void)
     btn_up(B_FX); frame();
     bad += check("  FX + OCT-: every latched effect and macro off (no octave)", ok);
     /* the quick combo: FX down and OCT- before HOLD, nothing else touched (it was nobody's: no ALL OFF, no octave) */
-    btn_down(B_FX); key_down(lpf); frame(); key_up(lpf); frame(); turn(EN_K2, 20); btn_up(B_FX); frame();
+    btn_down(B_FX); key_down(lpf); frame(); key_up(lpf); frame(); knob_rest(); turn(EN_K2, 20); btn_up(B_FX); frame();
     frames(400);
-    ok = perf_latched == PF_BIT(PF_LPF) && perf_k[1] == 20 && !ui.layer;
+    ok = perf_latched == PF_BIT(PF_LPF) && perf_k[1] == wide(20) && !ui.layer;
     btn_down(B_FX); frame(); btn_down(B_OCTDN); frame();
     ok &= ui.layer == LAYER_FX && song.octave == 0;               /* (a combo: the map at once) */
     btn_up(B_OCTDN); frame();
@@ -7007,7 +7010,7 @@ static uint32_t acc_ms(uint32_t role, const uint16_t *gaps, uint32_t n, int32_t 
     uint32_t k, sum = 0;
     for (k = 0; k < n; k++) {
         fm1_ms += gaps[k];
-        out[k] = accel(role, dir, range);
+        out[k] = accel_m(role, dir, range);                  /* (2.0: the multiplier alone) */
         sum += (uint32_t)(out[k] < 0 ? -out[k] : out[k]);
     }
     return sum;
@@ -7032,11 +7035,11 @@ static int test_knob_accel(void)
     ok = o[0] == 1 && o[1] == 1 && o[2] == 2 && o[7] == 2;          /* 20 ms a detent: x2 from the third */
     acc_ms(EN_K1, F10, 8, 1, 64, o);                               /* (a pause of 500 ms first: a new turn) */
     ok &= o[0] == 1 && o[1] == 1 && o[2] == 4 && o[7] == 4;         /* 10 ms: x4 (the cap of a range <= 64) */
-    fm1_ms += 15; ok &= accel(EN_K1, 1, 64) == 3;                  /* 15 ms: x3 */
-    fm1_ms += 10; ok &= accel(EN_K1, -1, 64) == -1;                /* reversed: one step, the right sign */
-    fm1_ms += 10; ok &= accel(EN_K1, -1, 64) == -1;                /* (the turn starts again) */
-    fm1_ms += 10; ok &= accel(EN_K1, -1, 64) == -4;
-    fm1_ms += 30; ok &= accel(EN_K1, -3, 64) == -12;               /* 3 detents in one read (10 ms each): x4 */
+    fm1_ms += 15; ok &= accel_m(EN_K1, 1, 64) == 3;                  /* 15 ms: x3 */
+    fm1_ms += 10; ok &= accel_m(EN_K1, -1, 64) == -1;              /* reversed: one step, the right sign */
+    fm1_ms += 10; ok &= accel_m(EN_K1, -1, 64) == -1;              /* (the turn starts again) */
+    fm1_ms += 10; ok &= accel_m(EN_K1, -1, 64) == -4;
+    fm1_ms += 30; ok &= accel_m(EN_K1, -3, 64) == -12;               /* 3 detents in one read (10 ms each): x4 */
     bad += check("#52 KNOB ACCEL ON: 20 ms a detent x2, 15 ms x3, 10 ms x4 from a turn's third detent; reversal x1", ok);
     {   /* #126 a range above 64: 10 ms x5, 8 ms x6, 6 ms and less x8; a flick of 12 detents in ~120 ms, faster in
          * the middle, moves a -100..100 value ~50 (was 38); 12 even ones 52 */
@@ -7066,7 +7069,7 @@ static int test_knob_accel(void)
         s = (int32_t)((seed >> 16) % 7u) - 3;
         gap = (int32_t)((seed >> 8) % 90u);
         fm1_ms += (uint32_t)gap;
-        r = accel(EN_K1 + (seed & 3u), s, 127);
+        r = accel_m(EN_K1 + (seed & 3u), s, 127);
         ok &= s ? (r > 0) == (s > 0) && r * s <= 8 * s * s && r * s >= s * s : r == 0;
         if (gap >= 40 * (s < 0 ? -s : s) && r != s) ok = 0;
     }
@@ -7078,11 +7081,11 @@ static int test_knob_accel(void)
         TSEL->p[P_LEVEL] = 40; v0 = TSEL->p[P_LEVEL];
         fm1_ms += 1000;
         for (k = 0; k < 8u; k++) turn(EN_K1, 1);
-        ok = TSEL->p[P_LEVEL] - v0 == 20;
+        ok = TSEL->p[P_LEVEL] - v0 == 30;                      /* (2.0: x1.5 on a wide value) */
         ui_prefs = 0; TSEL->p[P_LEVEL] = 40; fm1_ms += 1000;
         for (k = 0; k < 8u; k++) turn(EN_K1, 1);
-        ok &= TSEL->p[P_LEVEL] == 48;
-        bad += check("#52 KNOB ACCEL on MIXER LEVEL: a fast turn of 8 detents moves 20 (OFF: 8)", ok);
+        ok &= TSEL->p[P_LEVEL] == 52;
+        bad += check("#52 KNOB ACCEL on MIXER LEVEL: a fast turn of 8 detents moves 30 (OFF: 12; 2.0: x1.5 wide)", ok);
     }
     {   /* #126 the FX layer's KNOB 1 (FILTER -100..100): a flick of 12 detents 10 ms apart ~52 (was 12: the layer's
          * knobs went round accel); OFF: 12; slow (60 ms): 12; 6 right then 6 left fast: back to 0; GLO's LEVEL too */
@@ -7105,7 +7108,7 @@ static int test_knob_accel(void)
         }
         printf("  #126 FX FILTER, 12 detents: ON 10 ms %d, OFF %d, ON 60 ms %d, ON 6 right 6 left %d\n", (int)got[0],
                (int)got[1], (int)got[2], (int)got[3]);
-        ok = got[0] >= 35 && got[0] <= 60 && got[1] == 12 && got[2] == 12 && got[3] == 0;
+        ok = got[0] >= 52 && got[0] <= 90 && got[1] == 18 && got[2] == 18 && got[3] == 0;   /* (2.0: x1.5 wide) */
         ui_power_on(); ui_prefs = PREF_ACCEL;
         go_home(); frames(64);
         trk[1].p[P_LEVEL] = 0;
@@ -7118,7 +7121,7 @@ static int test_knob_accel(void)
         g = trk[1].p[P_LEVEL];
         btn_up(B_GLO); frames(400);
         ok &= g > 12 + 12;
-        bad += check("#126 KNOB ACCEL on the FX layer (FILTER: a 12-detent flick >= 35, OFF 12, slow 12) and GLO LEVEL", ok);
+        bad += check("#126 KNOB ACCEL on the FX layer (FILTER: a 12-detent flick >= 52, OFF 18, slow 18) and GLO LEVEL", ok);
     }
     {   /* saved with the settings; settings from before it: OFF */
         persist_t p;
@@ -7459,15 +7462,15 @@ static int test_bpm_lock(void)
     b0 = song.g[G_BPM];
     ui.msg_t = 0;
     btn_down(B_GLO); frame();
-    turn(EN_SELECT, 3);
-    ok = song.g[G_BPM] == b0 + 3 && ui.bpm_t && !msg_is("BPM LOCKED") && ui.layer == LAYER_GLO;
+    knob_rest(); turn(EN_SELECT, 3);
+    ok = song.g[G_BPM] == b0 + wide(3) && ui.bpm_t && !msg_is("BPM LOCKED") && ui.layer == LAYER_GLO;
     btn_up(B_GLO); frame();
     ok &= ui.page == page && !ui.home;                                /* (no tap: still ENV) */
     btn_down(B_GLO); frame();
-    turn(EN_SELECT, -5);
-    ok &= song.g[G_BPM] == b0 - 2;
+    knob_rest(); turn(EN_SELECT, -5);
+    ok &= song.g[G_BPM] == b0 + wide(3) + wide(-5);
     oct_back();
-    ok &= song.g[G_BPM] == b0 + 3;                                    /* (OCT-: the tempo as this layer opened) */
+    ok &= song.g[G_BPM] == b0 + wide(3);                                    /* (OCT-: the tempo as this layer opened) */
     btn_up(B_GLO); frame();
     bad += check("#58 BPM LOCK ON: GLO + SELECT sets the tempo (a combo: the map, no GLO page; OCT- puts it back)",
                  ok && ui.page == page);

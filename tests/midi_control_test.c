@@ -834,15 +834,15 @@ static int learn_test(void)
     frames(300);                                                     /* (#39: the knobs quiet after a layer) */
     go_title("MACHINE 2");
     cut = trk[0].p[P_E4];
-    turn(EN_K1, -3);
-    ok = ui.ml.pick && ui.ml.trk == 0u && ui.ml.id == P_E4 && trk[0].p[P_E4] == cut - 3 && ml_arm;
+    knob_rest(); turn(EN_K1, -3);
+    ok = ui.ml.pick && ui.ml.trk == 0u && ui.ml.id == P_E4 && trk[0].p[P_E4] == cut + wide(-3) && ml_arm;
     { char b[24]; ml_line(b); ok &= str_eq(b, "T1 CUT: SEND A CC"); }
     queued(0xB0, 1, 99, 1); queued(0xB0, 64, 127, 1); queued(0xB0, 64, 0, 1); queued(0xB0, 0, 5, 1);
     frame();
     ok &= !ml_count() && ui.ml.pick;                                   /* (CC1, CC64, CC0: never learned) */
     queued(0xB0, 20, 100, 1); frame();
     ok &= ml_count() == 1u && ml_entry(20, 0, P_E4) && msg_is("CC20 -> T1 CUT") && !ui.ml.pick && !ml_arm;
-    ok &= trk[0].p[P_E4] == cut - 3;                                /* (the learning CC sets nothing itself) */
+    ok &= trk[0].p[P_E4] == cut + wide(-3);                         /* (the learning CC sets nothing itself) */
     { char b[24]; ml_line(b); ok &= str_eq(b, "LEARN: TURN A KNOB"); }
     bad += check("  EDIT 2 KNOB 1 picks T1 CUT; CC1 / CC64 / CC0 are passed over; CC20 is learned", ok);
     queued(0xB0, 20, 127, 1);

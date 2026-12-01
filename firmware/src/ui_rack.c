@@ -34,10 +34,10 @@ typedef char rk_fits[RK_KY == 192 && RK_KH == 48 ? 1 : -1];
 /* the machines' rack colours (engine order): the faceplate and the glow of its windows. Defaults (2026-11-19), for the
  * user to review */
 static const uint16_t RK_PLATE[NENGINES] = {RGB(46, 78, 154), RGB(179, 104, 28), RGB(150, 156, 164), RGB(176, 32, 36),
-                                            RGB(31, 122, 140), RGB(150, 120, 200), RGB(120, 74, 40), RGB(31, 122, 90)};
+                                            RGB(31, 122, 140), RGB(150, 120, 200), RGB(176, 56, 120), RGB(31, 122, 90)};
 static const uint16_t RK_GLOW[NENGINES] = {RGB(127, 178, 255), RGB(255, 194, 122), RGB(225, 230, 236), RGB(255, 96, 88),
-                                           RGB(111, 240, 255), RGB(226, 206, 255), RGB(255, 132, 104), RGB(111, 255, 192)};
-/* (PRO-5, 2026-11-29, in GW-Z's olive / yellow: the Prophet's walnut plate and the red of its LEDs) */
+                                           RGB(111, 240, 255), RGB(226, 206, 255), RGB(255, 160, 214), RGB(111, 255, 192)};
+/* (PRO-5, 2026-12-01: pink, the user's choice, apart from JUNO's red; GW-Z's olive / yellow before 2026-11-29) */
 #define RK_BLACK RGB(0, 0, 0)
 #define RK_WHITE RGB(255, 255, 255)
 #define RK_GREEN RGB(47, 224, 106)

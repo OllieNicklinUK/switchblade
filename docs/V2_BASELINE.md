@@ -208,3 +208,14 @@ Anything else stays RAM-only, as before. `tests/flash_id_test.c` covers both par
 - P4: the FLT ENV page for PRO-5 (`ui.c page_visible`): `pro5_track_loaded` writes the program's filter ADSR to P_FM1_ATK..REL (REL 16 with RELEASE off), the engine reads them (every preset sounds as before: goldens unchanged but the six trims). The trim: a walnut band along the header's top and under EDIT's header (the Prophet's cheeks; `ui_trim.c TRIM_PRO5`), the rule under the header.
 - Tests: pro5_test + FLT ENV (each preset writes its program's envelope; DEC moves the sound); ui_test's page-visibility check names PRO-5. ui_test: 96, the known rack-UI failures. Goldens: the six re-trimmed PRO-5 renders and the engine-6 union lines; cpu_baseline: PRO-5's.
 - Image 518,152 B. Device build `v0.3-pro5test3`, site `build/pro5test3-site`.
+
+
+## Switch Blade 2.0 (2026-12-01, branch v2-rackui, tag v2.0)
+
+- Release `--release 2.0`: identity FM-1_9420, version v2.0, `switchblade-2.0.fwsc`; notes `docs/RELEASE_2.0.md`. PRO-5's voice cap stays 5 (the user's device test: 5-note chords hold with four machines playing).
+- PRO-5 in pink (the user's: its walnut / red read as JUNO's red): palette PRO-5 bg (12,9,11) surf (30,22,27) text (240,232,236) theme (240,110,175) accent (255,196,226) (gen_ui_palettes.py contrast rules pass); rack plate (176,56,120), glow (255,160,214); the trim bands (240,110,175).
+- Knobs (the user's: 0..full took 6 turns, 4 wanted; then "all parameter knobs"): `ui_input.c wide_steps` after KNOB ACCEL's multiplier (`accel_m`, unchanged): a wide value (range > 64) moves 3 steps every 2 detents, the half step carried per knob and dropped on a reversal or after 150 ms (WIDE_REST): a lone click is one step, every value reachable. Narrow values and lists: one step a detent (#23).
+- Licensing: the vendor factory data (Roland, Casio, Sequential) ships with attribution, the user's decision (CLAUDE.md rule 3, LICENSING.md).
+- Tests: ui_test's expectations of a wide value moved to the new law (`wide(n)`, `knob_rest()`); the KNOB ACCEL multiplier tests call `accel_m`; MIXER LEVEL 8 detents: 30 with ACCEL (12 without). ui_test: 96, the known rack-UI failures.
+- Also for the knob law: motion_test, step15_test, detail_test, seq155_test, ui155_test, v156_test, midi_control_test (they include ui_test.c): expectations of wide values in `wide(n)`; detail / seq155's `kt()` (a slow hand) now from rest. DETAIL's step conditions past 100 % stay one a detent (a list). `cpu_baseline.txt cpu/mix/worst8` 3,863 -> 5,987: PRO-5 x5 is the dearest mix (the user's device test holds it).
+- Release build `build/release-2.0/` (switchblade-2.0.fwsc, 610,177 B, SHA256SUMS, the licences, RELEASE_2.0.md), site `build/v2.0-site`. Host suite: all pass but ui_test's 96 known rack-UI checks.

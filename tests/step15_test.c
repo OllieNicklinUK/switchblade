@@ -200,21 +200,22 @@ static int vel(void)
     ok &= msg_is("VEL SHOWN") && n == 7u && rw[2] == EVC(EVK_VEL, 0) && rw[3] == EVC(EVK_VEL, 4) &&
           rw[5] == EVC(EVK_VEL, 12) && auto_cur() == EVC(EVK_VEL, 4) && !memcmp(t->step, ref, sizeof ref);
     bad += check("AUTOMATION: no VEL rows; + ADD VEL OCT+ (SHOW): one per note step inside LEN, nothing changed", ok);
-    turn(EN_K4, -10);
-    ok = t->step[4].vel == 90u && same_but(t, ref, 4, 4);
+    knob_rest(); turn(EN_K4, -10);
+    ok = t->step[4].vel == (uint32_t)(100 + wide(-10)) && same_but(t, ref, 4, 4);
     frames(2000);
     turn(EN_K4, 100);
     ok &= t->step[4].vel == 127u;
     turn(EN_K2, 1);
     ok &= t->step[4].vel == 127u && t->step[5].vel == 0u && auto_cur() == EVC(EVK_VEL, 4);
     hold(B_SAVE);
-    ok &= t->step[4].vel == 90u;
+    ok &= t->step[4].vel == (uint32_t)(100 + wide(-10));
     bad += check("  KNOB 4 the step's velocity (1..127), KNOB 2 nothing; SAVE held: the turn undone", ok);
     press(B_EDIT);
     ok = t->step[4].vel == 0u && msg_is("VEL 96") && auto_cur() == EVC(EVK_VEL, 4) && ev_list(rw) == n;
+    knob_rest();
     for (n = 0; n < 20u; n++)
-        turn(EN_K4, -1);
-    ok &= t->step[4].vel == 76u;
+        turn(EN_K4, -1);                       /* (2.0: one turn of 20 detents on a wide value: 30) */
+    ok &= t->step[4].vel == (uint32_t)(96 + wide(-20));
     bad += check("  EDIT: back to 96 (stored 0), the row stays", ok);
     {   /* drawn: DIM where it does not play (the ACC step) */
         ok = auto_pick(EVC(EVK_VEL, 8)) && !ev_vel_plays(&t->step[8]) && ev_vel_plays(&t->step[4]);

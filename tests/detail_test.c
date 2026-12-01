@@ -66,6 +66,7 @@ static int same_but1(const track_t *t, const step_t *ref, uint32_t at, const ste
 static void kt(uint32_t role, int32_t s)
 {
     memset(ui.enc_t, 0, sizeof ui.enc_t);
+    knob_rest();                                  /* (2.0: and from rest: a wide value moves wide(s)) */
     turn(role, s);
 }
 static int listed(uint32_t c)                      /* SEQ > AUTOMATION lists row c (EVC) */
@@ -137,7 +138,7 @@ static int knobs(void)
     kt(EN_K1, -10);
     kt(EN_K3, 3);
     kt(EN_K4, -16);
-    ok &= step_chance(&t->step[2]) == 90u && step_nudge(&t->step[2]) == 3 && t->step[2].vel == 80u &&
+    ok &= step_chance(&t->step[2]) == (uint32_t)(100 + wide(-10)) && step_nudge(&t->step[2]) == 3 && t->step[2].vel == (uint32_t)(96 + wide(-16)) &&
           t->step[2].n == 1u && t->step[2].note[0] == 64u && t->step[2].time == ST_NOTE && step_ratchet(&t->step[2]) == 1u;
     bad += check("  PRESETS walks the cursor; on step 3 CHANCE 90 %, NUDGE +3, VEL 80 (96 - 16), the note kept", ok);
     ok = listed(EVC(EVK_RATCH, 0)) && listed(EVC(EVK_CHANCE, 0)) && listed(EVC(EVK_CHANCE, 2)) &&
@@ -172,7 +173,7 @@ static int knobs(void)
     kt(EN_K4, -5);
     ok &= msg_is("NO NOTE") && !memcmp(t->step, ref, sizeof ref);
     kt(EN_K1, -40);
-    want = ref[3]; step_set_chance(&want, 60);
+    want = ref[3]; step_set_chance(&want, (uint32_t)(100 + wide(-40)));
     ok &= same_but1(t, ref, 3, &want);
     bad += check("  a REST, an empty step: NO NOTE, nothing stored; a TIE takes its CHANCE only", ok);
 
@@ -185,7 +186,7 @@ static int knobs(void)
     t->step[2].flags |= SF_ACCENT;
     ui.msg_t = 0;
     kt(EN_K4, -2);
-    ok &= msg_is("ACC PLAYS 127") && t->step[2].vel == 94u;
+    ok &= msg_is("ACC PLAYS 127") && t->step[2].vel == (uint32_t)(96 + wide(-2));
     bad += check("  NUDGE with QUANTIZE ON: QUANTIZE IS ON (kept); VEL on an ACC step: ACC PLAYS 127 (kept)", ok);
     return bad;
 }
@@ -253,7 +254,7 @@ static int chords_play(void)
     ui.cursor = 6;                                    /* A4: CHANCE 0 */
     kt(EN_K1, -100);
     ui.cursor = 2;                                    /* E4: VEL 50 */
-    kt(EN_K4, -46);
+    kt(EN_K4, -31);                                 /* (2.0: wide(-31) = -46) */
     ok = step_ratchet(&t->step[4]) == 3u && step_ratchet(&t->step[0]) == 1u && t->step[4].n == 3u;
     bad += check("chords: RATCH on the chord's step (one value for its three notes)", ok);
     n = play(t, b16 * 16u, v, 32);

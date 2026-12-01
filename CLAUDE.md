@@ -3,19 +3,21 @@
 Switch Blade is custom firmware for the M-VAVE / Hügelton **FM-1** (JieLi AC79, 240×240 screen, 27 keys F3..G5,
 four knobs + SELECT / ALGORITHM / PRESETS, 14 buttons: FX SCL ENV LFO EDIT GLO HOME SAVE ARP SEQ PLAY REC OCT- OCT+;
 **there is no SHIFT button**). It descends from Felucca (Leo Kuroshita, GPL-3.0). V2 has **eight machines** (any four on the
-four parts): OB-Z, WAVE, NANO, JUNO, JP-Z, CZ-Z, PRO-5, MICRO, 50 presets each. PRO-5 (engine 6) replaced GW-Z on
+four parts): OB-Z, WAVE, NANO, JUNO, JP-Z, CZ-Z, PRO-5, MICRO, 50 presets each. PRO-5 (engine 6, pink) replaced GW-Z on
 2026-11-29 and is being ported from Melodee's Prophet-5 engine: plan `D:\Switchblade\2026-11-29-pro5-engine.md`
-(P0 and P1 done, P2..P5 to come).
+(complete).
 
 Read `docs/V2_BASELINE.md` (the change log, newest at the end) before changing anything.
 
-## Current release: v0.3 (2026-11-21, works on the user's device)
+## Current release: Switch Blade 2.0 (2026-12-01)
 
-- Built from branch **`v2-rackui`** (worktree `D:\Switchblade\FM1-Four-rackui`), tag `v0.3`.
-  `build/release-0.3/switchblade-0.3.fwsc`, identity FM-1_9403, version `v0.3`; installer site `build/v0.3-site`.
-- What it holds: the rack UI, GLOBAL's scenes (G.1–G.3), the JP-Z Roland + Alan Marcero bank, the Juno chorus fade fix,
-  and everything of the v0.3-v2test1..6 builds (`docs/V2_DEVICE_TEST.md`).
-
+- Built from branch **`v2-rackui`** (worktree `D:\Switchblade\FM1-Four-rackui`), tag `v2.0` (local until pushed).
+  `build/release-2.0/switchblade-2.0.fwsc`, identity FM-1_9420, version `v2.0`; installer site `build/v2.0-site`.
+  Release notes: `docs/RELEASE_2.0.md`.
+- What it holds over v0.3: PRO-5 (Melodee's Prophet-5) in GW-Z's place (plan `D:\Switchblade\2026-11-29-pro5-engine.md`,
+  done: 5 voices, 50 of Sequential's programs), GLOBAL G.4–G.6 and the rev 7 controls, JUNO's renderer in SRAM,
+  faster knobs (wide values 3 steps per 2 detents: `ui_input.c wide_steps`), PRO-5 in pink.
+- The previous release v0.3 (tag `v0.3`, FM-1_9403) held the rack UI, scenes G.1–G.3, the JP-Z bank.
 ## Branches and trees
 
 | Branch | Tree | What |
@@ -31,10 +33,10 @@ preset work can stay on `v2` and be merged across.
 
 ```
 wsl -d Ubuntu-24.04 -u root -- sh -c "cd /mnt/d/Switchblade/FM1-Four-rackui && sh build.sh"                 # dev build
-wsl -d Ubuntu-24.04 -u root -- sh -c "cd /mnt/d/Switchblade/FM1-Four-rackui && sh build.sh --release 0.3"   # release X.Y
+wsl -d Ubuntu-24.04 -u root -- sh -c "cd /mnt/d/Switchblade/FM1-Four-rackui && sh build.sh --release 2.0"   # release X.Y
 wsl -d Ubuntu-24.04 -u root -- sh -c "cd /mnt/d/Switchblade/FM1-Four-rackui && sh tests/run_tests.sh"       # host tests (> 10 min)
-python web/make_site.py build/release-0.3/switchblade-0.3.fwsc 0.3 build/v0.3-site                          # installer site
-cd build/v0.3-site && py -3 -m http.server 8000      # then http://localhost:8000/webapp/installer/ in Chrome / Edge
+python web/make_site.py build/release-2.0/switchblade-2.0.fwsc 2.0 build/v2.0-site                          # installer site
+cd build/v2.0-site && py -3 -m http.server 8000      # then http://localhost:8000/webapp/installer/ in Chrome / Edge
 ```
 
 - Build gates (`tools/build.py`): RAM, a pool headroom of at least 8 KiB, and the image size.
@@ -115,7 +117,8 @@ cd build/v0.3-site && py -3 -m http.server 8000      # then http://localhost:800
 1. **Never flash the device without asking** in that session.
 2. **Stage only your own files** (`git add <paths>`, never `-A`). Other Claude sessions work in these trees at the same
    time: a chorus fix was once swept into an unrelated commit.
-3. **Licensing is open:** the JP-Z Roland factory data and the CZ-Z Casio tones. Settle it before these branches are
-   public. `origin` (GitHub) is public.
+3. **Licensing (settled 2026-12-01, the user's decision):** the vendor factory data (JP-Z's Roland, CZ-Z's Casio, PRO-5's
+   Sequential) ships with attribution (CREDITS.md, LICENSING.md); the ROMs and `.syx` sources stay out of the repo.
+   `origin` (GitHub) is public: still ask before pushing.
 4. Saving must keep working on the newer FM-1 flash (UCUN 0xB36014) as well as the Puya part.
 5. Keep `docs/V2_BASELINE.md` updated with every change, and this file when the release, branches or plan status change.

@@ -214,7 +214,7 @@ static void go_page_title(const char *ti)
     page_entered();
     frame();
 }
-static void kt(uint32_t role, int32_t s) { memset(ui.enc_t, 0, sizeof ui.enc_t); turn(role, s); }
+static void kt(uint32_t role, int32_t s) { memset(ui.enc_t, 0, sizeof ui.enc_t); knob_rest(); turn(role, s); }   /* (2.0: from rest) */
 static int cond_ui(void)
 {
     int bad = 0, ok;
@@ -227,7 +227,7 @@ static int cond_ui(void)
     kt(EN_K1, 1);
     ok = step_chance_v(&t->step[2]) == 101u && step_cond(&t->step[2]) == 1u;
     kt(EN_K1, 7);
-    ok &= step_cond(&t->step[2]) == 8u;                /* 3:4 */
+    ok &= step_cond(&t->step[2]) == 8u;                /* 3:4 (the conditions: one a detent, as a list) */
     kt(EN_K1, 10);
     ok &= step_cond(&t->step[2]) == NCOND;             /* the end: !FILL */
     bad += check("DETAIL: KNOB 1 past 100 % into the conditions, one a detent (1:2 .. !FILL, held at the end)", ok);
@@ -236,7 +236,7 @@ static int cond_ui(void)
     kt(EN_K1, -12);
     ok = step_chance_v(&t->step[2]) == 100u && !step_cond(&t->step[2]) && !t->step[2].probability;
     kt(EN_K1, -3);
-    ok &= step_chance(&t->step[2]) == 97u;
+    ok &= step_chance(&t->step[2]) == (uint32_t)(100 + wide(-3));
     bad += check("  turned back: 100 % (held there on the way out), then the percentages", ok);
     ui.enc_t[EN_K1 - EN_K1] = 0;
     turn(EN_K1, 40);                                   /* a fast turn from 97 %: stops at 100 */

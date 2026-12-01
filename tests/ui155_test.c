@@ -136,8 +136,8 @@ static int select_page(void)
     b0 = song.g[G_BPM];
     {
         int16_t l0 = TSEL->p[P_LEVEL];
-        turn(EN_SELECT, -2);
-        ok &= TSEL->p[P_LEVEL] == l0 - 2 && song.g[G_BPM] == b0 && title_is("ENV");
+        knob_rest(); turn(EN_SELECT, -2);
+        ok &= TSEL->p[P_LEVEL] == l0 + wide(-2) && song.g[G_BPM] == b0 && title_is("ENV");
     }
     bad += check("SELECT (#188): MENU > CONTROL > SELECT, VOL by default (2026-10-20, was BPM): SELECT sets the track's LEVEL", ok);
 
@@ -199,8 +199,8 @@ static int select_page(void)
     go_title("ENV"); frame();
     b0 = song.g[G_BPM];
     btn_down(B_GLO); frame();
-    turn(EN_SELECT, 3);
-    ok = song.g[G_BPM] == b0 + 3 && ui.layer == LAYER_GLO;
+    knob_rest(); turn(EN_SELECT, 3);
+    ok = song.g[G_BPM] == b0 + wide(3) && ui.layer == LAYER_GLO;
     btn_up(B_GLO); frame();
     ok &= title_is("ENV");
     btn_down(B_LFO); frame();                           /* LFO held (MOMENTARY): no page */
@@ -249,8 +249,8 @@ static int oct_press(void)
 
     t->p[P_ATK] = 50;
     btn_down(B_OCTDN); frame();
-    turn(EN_K1, 2);
-    ok = t->p[P_ATK] == 52 && !str_eq(ui.msg, "ATK DEFAULT");
+    knob_rest(); turn(EN_K1, 2);
+    ok = t->p[P_ATK] == 50 + wide(2) && !str_eq(ui.msg, "ATK DEFAULT");
     btn_up(B_OCTDN); frame();
     ok &= song.octave == -1;
     song.octave = 0;

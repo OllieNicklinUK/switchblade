@@ -513,9 +513,9 @@ static int lock_ui(void)
     song.rec = 1;                                        /* armed, stopped: step recording */
     lk_down(kn);
     ok = ui.entry_open && lock_held() == 1u && t->step[0].n == 1u;
-    turn(EN_K3, 4);                                      /* OB-Z's HOME: E5 E6 ENV FLT E2 */
+    knob_rest(); turn(EN_K3, 4);                         /* OB-Z's HOME: E5 E6 ENV FLT E2 */
     bad += check("the roll, armed (step recording): a note key held (the entry) is the step held; KNOB 3 locks ENV FLT, TIME untouched",
-        ok && lock_id(2) == P_ED_FLT && motion_lock_get(t, 0, P_ED_FLT, &v) && v == t->p[P_ED_FLT] + 4 &&
+        ok && lock_id(2) == P_ED_FLT && motion_lock_get(t, 0, P_ED_FLT, &v) && v == t->p[P_ED_FLT] + wide(4) &&
         t->step[0].time == ST_NOTE);
     lk_up(kn);
     bad += check("  let go: the note and the lock on step 1, the cursor on", ui.cursor == 1u && t->step[0].n == 1u &&
@@ -548,17 +548,17 @@ static int lock_undo(void)
     id = lock_id(0);
     cursor_set(4);
     lk_down(kn);
-    turn(EN_K1, 3);
-    turn(EN_K1, 2);
+    knob_rest(); turn(EN_K1, 3);
+    turn(EN_K1, 2);                                      /* (2.0: one turn of 5 detents on CUT: 7) */
     lk_up(kn);
     bad += check("lock undo: a step held, KNOB 1 turned twice: one lock", id != 0xFFu && motion_lock_get(t, 4, id, &v) &&
-        v == motion_base_value(t, id) + 5);
+        v == motion_base_value(t, id) + wide(5));
     hold(B_SAVE);
     bad += check("  SAVE held: the lock is gone (one undo for the whole turn), the step's note stays",
         !motion_lock_count(t) && t->step[4].n == 1u);
     hold(B_SAVE);
     bad += check("  held again (redo): the lock is back at its value", motion_lock_get(t, 4, id, &v) &&
-        v == motion_base_value(t, id) + 5);
+        v == motion_base_value(t, id) + wide(5));
     frames(2000);
     cursor_set(4);
     lk_down(kn);
@@ -566,7 +566,7 @@ static int lock_undo(void)
     lk_up(kn);
     bad += check("  a step held + [EDIT] clears it", !motion_lock_count(t) && str_eq(ui.msg, "LOCKS CLEARED"));
     hold(B_SAVE);
-    bad += check("  SAVE held brings it back", motion_lock_get(t, 4, id, &v) && v == motion_base_value(t, id) + 5);
+    bad += check("  SAVE held brings it back", motion_lock_get(t, 4, id, &v) && v == motion_base_value(t, id) + wide(5));
     frames(2000);
     cursor_set(4);
     lk_down(kn);
@@ -610,11 +610,11 @@ static int auto_list(void)
     bad += check("  OCT+: a lock on step 5 at the sound's own value, its row selected",
         motion_lock_get(t, 4, id0, &v) && v == motion_base_value(t, id0) && ui.ev_row == 2u && auto_cur() >> 8 == EVK_REC &&
         str_eq(ui.msg, "LOCK ADDED") && motion_enabled(t));
-    turn(EN_K4, 3);
-    bad += check("  KNOB 4: its value", motion_lock_get(t, 4, id0, &v) && v == motion_base_value(t, id0) + 3);
+    knob_rest(); turn(EN_K4, 3);
+    bad += check("  KNOB 4: its value", motion_lock_get(t, 4, id0, &v) && v == motion_base_value(t, id0) + wide(3));
     turn(EN_K2, 2);
     bad += check("  KNOB 2: its step (5 -> 7), the value kept", !motion_lock_get(t, 4, id0, &v) &&
-        motion_lock_get(t, 6, id0, &v) && v == motion_base_value(t, id0) + 3);
+        motion_lock_get(t, 6, id0, &v) && v == motion_base_value(t, id0) + wide(3));
     turn(EN_K3, 1);
     id1 = MOTION_ID(&motion.event[0]);
     bad += check("  KNOB 3: the next parameter, from the sound's own value", id1 > id0 && ev_id_ok(t, id1) &&
@@ -648,8 +648,8 @@ static int auto_list(void)
     turn(EN_K1, -5);
     turn(EN_K1, 2);                                      /* (the first record: the row after PLAY and QUANTIZE) */
     v = motion.event[0].value;
-    turn(EN_K4, 2); turn(EN_K4, 2); turn(EN_K4, 2);
-    ok = motion.event[0].value == v + 6;
+    knob_rest(); turn(EN_K4, 2); turn(EN_K4, 2); turn(EN_K4, 2);
+    ok = motion.event[0].value == v + wide(6);
     hold(B_SAVE);
     bad += check("  KNOB 4 turned on (three turns): one undo", ok && motion.event[0].value == v);
     for (i = 0; motion.count < MOTION_MAX; i++)          /* the 128 used (track 2) */

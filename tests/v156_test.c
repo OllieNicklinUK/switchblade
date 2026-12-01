@@ -303,10 +303,10 @@ static int select_play(void)
     t->p[P_MOUT] = MOUT_BOTH;                           /* (FM1-Four: CC1 and the keys go out with MIDI OUT EXT / BOTH) */
     events_block(CTL);
     mo = mo_w;
-    turn(EN_SELECT, 3);
+    knob_rest(); turn(EN_SELECT, 3);                   /* (2.0: the wheel is wide: 4) */
     events_block(CTL);                                  /* (sent by the audio ISR's block: the out ring's one producer) */
-    ok = t->mw == 3u && str_eq(ui.msg, "MODW 3") && song.g[G_BPM] == b0 && ui.home;
-    ok &= mo_w == mo + 1u && midi_out_q[mo % MQ] == (0x0Bu | (0xB0u | trk_midi_ch(song.sel)) << 8 | 1u << 16 | 3u << 24);
+    ok = t->mw == 4u && str_eq(ui.msg, "MODW 4") && song.g[G_BPM] == b0 && ui.home;
+    ok &= mo_w == mo + 1u && midi_out_q[mo % MQ] == (0x0Bu | (0xB0u | trk_midi_ch(song.sel)) << 8 | 1u << 16 | 4u << 24);
     turn(EN_SELECT, -5);
     ok &= t->mw == 0u;                                  /* (stops at 0) */
     t->p[P_M1SRC] = MS_MODW; t->p[P_M1DST] = MD_VEL; t->p[P_M1AMT] = 63;
@@ -317,8 +317,8 @@ static int select_play(void)
     trk_all_off(t);
     t->p[P_M1SRC] = t->p[P_M1DST] = t->p[P_M1AMT] = 0;
     btn_down(B_GLO); frame();
-    turn(EN_SELECT, 2);
-    ok &= song.g[G_BPM] == b0 + 2 && t->mw == 127u;     /* GLO + SELECT: the tempo */
+    knob_rest(); turn(EN_SELECT, 2);
+    ok &= song.g[G_BPM] == b0 + wide(2) && t->mw == 127u;     /* GLO + SELECT: the tempo */
     btn_up(B_GLO); frames(400);
     song.g[G_BPM] = b0;
     t->mw = 0;
@@ -327,12 +327,12 @@ static int select_play(void)
     menu_put(MI_SELECT, SEL_VEL);
     go_home(); frame();
     ok = kb_vel == 100u;
-    turn(EN_SELECT, -40);
-    ok &= kb_vel == 60u && str_eq(ui.msg, "VEL 60") && song.g[G_BPM] == b0;
+    knob_rest(); turn(EN_SELECT, -40);                 /* (2.0: wide: -60) */
+    ok &= kb_vel == 40u && str_eq(ui.msg, "VEL 40") && song.g[G_BPM] == b0;
     mo = mo_w;
     key_down(white(3)); frame();
     pk = midi_out_q[mo % MQ];
-    ok &= mo_w == mo + 1u && (pk & 0xF0FFu) == 0x9009u && pk >> 24 == 60u && TSEL->m_vel == 60u;
+    ok &= mo_w == mo + 1u && (pk & 0xF0FFu) == 0x9009u && pk >> 24 == 40u && TSEL->m_vel == 40u;
     key_up(white(3)); frame();
     turn(EN_SELECT, -100);
     ok &= kb_vel == 1u;

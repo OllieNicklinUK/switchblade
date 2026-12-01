@@ -575,7 +575,28 @@ static void ui_leds(void)
  * ui.enc_t[role]: bits 0..23 the ms of its last read, bit 24 its direction (+1), 25..31 its ms per detent (127 slow) */
 #define ACC_GAP 40u
 #define ACC_RATE 50u
-static int32_t accel(uint32_t role, int32_t s, int32_t range)
+/* (Switch Blade 2.0, 2026-12-01, the user's) a wide value (range above 64: 0..127, -64..63, the FX macros) moves 3 steps every
+ * 2 detents: 0..127 in ~85 detents, about four turns of the FM-1's knob (six before). The half step is carried per knob and
+ * dropped on a reversal or after a pause (WIDE_REST ms): slow single clicks still move one step each (every value reachable),
+ * a turn alternates 1, 2, 1, 2; the sign is always the detents'. Narrow values and lists of names stay one step a detent
+ * (#23). KNOB ACCEL, when on, multiplies on top */
+#define WIDE_REST 150u
+static int8_t wide_rem[NE];
+static uint32_t wide_ms[NE];
+static int32_t wide_steps(uint32_t role, int32_t s, int32_t range)
+{
+    int32_t t;
+    if (range <= 64 || !s || role >= NE)
+        return s;
+    if ((wide_rem[role] && (wide_rem[role] > 0) != (s > 0)) || fm1_ms - wide_ms[role] > WIDE_REST)
+        wide_rem[role] = 0;
+    wide_ms[role] = fm1_ms;
+    t = s * 3 + wide_rem[role];
+    wide_rem[role] = (int8_t)(t % 2);
+    return t / 2;
+}
+/* KNOB ACCEL's multiplier alone (#52, #126): s x1..x8 */
+static int32_t accel_m(uint32_t role, int32_t s, int32_t range)
 {
     uint32_t now = fm1_ms & 0xFFFFFFu, st = ui.enc_t[role], up = s > 0, pi = st >> 25, a, i, m = 1;
     if (!(ui_prefs & PREF_ACCEL) || range <= 32 || !s)
@@ -591,6 +612,11 @@ static int32_t accel(uint32_t role, int32_t s, int32_t range)
     }
     ui.enc_t[role] = now | up << 24 | (i ? i : 1u) << 25;
     return s * (int32_t)m;
+}
+/* a knob's steps: KNOB ACCEL's multiplier, then a wide value's 3 every 2 */
+static int32_t accel(uint32_t role, int32_t s, int32_t range)
+{
+    return wide_steps(role, accel_m(role, s, range), range);
 }
 
 /* HOME (VOID FOUR, ui.c home_param): KNOB k turns the EDIT page's KNOB k (the selected track's machine's CUT RES ENV + its

@@ -411,4 +411,4 @@ cpu/mix/idle 474
 cpu/mix/4parts_light 2465
 cpu/mix/4parts_full 2562
 cpu/mix/idle_click 515
-cpu/mix/worst8 3863
+cpu/mix/worst8 5987
