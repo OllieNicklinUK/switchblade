@@ -1,0 +1,683 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-only
+     Switch Blade in 3D: the same browser build of the firmware as web/emu/index.html (felucca.wasm in worklet.js, the
+     page's input and the screen / lights back), on an FM-1 drawn with three.js. Switch Blade's own page (2026-12-02); the
+     idea of a three.js FM-1 played in the browser after mtyas's FM-1 Room (github.com/mtyas/fm1-room, MIT), whose code is
+     not used here. The panel's layout, the input and the lights follow web/emu/index.html (Felucca, GPL-3.0). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Switch Blade · play in 3D</title>
+<meta name="description" content="Switch Blade, the FM-1 firmware, running in your browser on a 3D FM-1: the same code the instrument runs.">
+<style>
+@font-face { font-family: "DotGothic16"; src: url("fonts/DotGothic16-subset.woff") format("woff"); font-display: swap; }
+:root { --bg: #070707; --fg: #EFEFE9; --dim: rgba(239,239,233,.55); --rule: rgba(239,239,233,.15); --hot: #ff2e88;
+        --grad: linear-gradient(100deg,#ff2e88 0%,#ff5a4a 45%,#ff9a1f 100%); color-scheme: dark; }
+html, body { margin: 0; background: transparent; color: var(--fg); font: 13px/1.6 'DM Sans', -apple-system, "Helvetica Neue", Arial, sans-serif; }
+main { max-width: 1100px; margin: 0 auto; padding: 8px 8px 16px; }
+.stage { position: relative; width: 100%; aspect-ratio: 16 / 10; border-radius: 6px; overflow: hidden;
+         background: radial-gradient(80% 90% at 50% 35%, #1b1418 0%, #0b0a0c 60%, #070707 100%);
+         touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+@media (orientation: portrait) and (max-width: 700px) { .stage { aspect-ratio: 3 / 4; } }
+.stage canvas { display: block; width: 100%; height: 100%; outline: none; }
+.start { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px;
+         background: rgba(7,7,7,.72); backdrop-filter: blur(3px); text-align: center; padding: 16px; }
+.start[hidden] { display: none; }
+.start button { font: 700 18px 'Space Grotesk', sans-serif; color: #fff; border: 0; border-radius: 3px; cursor: pointer;
+                padding: 16px 30px; background: var(--grad); box-shadow: 0 10px 40px rgba(255,46,136,.4), inset 0 1px 0 rgba(255,255,255,.25); }
+.start button:disabled { opacity: .5; cursor: progress; }
+.start p { margin: 0; max-width: 34em; color: var(--dim); }
+.views { position: absolute; top: 10px; right: 10px; display: flex; gap: 6px; }
+.views button, .bar button { font: 600 12px 'Space Grotesk', sans-serif; color: var(--fg); background: rgba(19,19,19,.85);
+                border: 1px solid var(--rule); border-radius: 3px; padding: 6px 11px; cursor: pointer; }
+.views button[aria-pressed="true"] { border-color: var(--hot); }
+.bar { display: flex; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap; margin: 12px 0 0; }
+.bar button:hover:not(:disabled) { border-color: var(--hot); }
+.bar button:disabled { opacity: .35; cursor: default; }
+.bar span { color: var(--dim); font-size: 12px; }
+.keys { margin: 12px 0 0; color: var(--dim); text-align: center; font-size: 12px; }
+.keys span { white-space: nowrap; margin: 0 8px; }
+kbd { font: 600 11px ui-monospace, Menlo, monospace; color: var(--fg); border: 1px solid var(--rule); border-radius: 2px; padding: 0 4px; background: #131313; }
+footer { margin: 10px 0 0; text-align: center; color: rgba(239,239,233,.4); font-size: 11px; }
+footer a { color: rgba(239,239,233,.6); }
+.nogl { display: grid; place-content: center; height: 100%; color: var(--dim); text-align: center; padding: 16px; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<main>
+<div class="stage" id="stage">
+  <div class="views" id="views">
+    <button type="button" data-view="room" aria-pressed="true">3D</button>
+    <button type="button" data-view="play" aria-pressed="false">Play view</button>
+  </div>
+  <div class="start" id="start"><button id="go" type="button">Switch on</button>
+    <p id="hint">The real Switch Blade firmware, compiled for your browser. Drag the background to look around; turn the knobs by dragging them.</p>
+    <p id="status" hidden></p></div>
+</div>
+<div class="bar">
+  <button id="demo" type="button" disabled>Play the demo song</button>
+  <span id="demo-hint">Power on first.</span>
+  <a id="flatlink" href="flat.html" style="color:var(--dim);font-size:12px">Flat version</a>
+</div>
+<p class="keys">
+  <span><kbd>Z</kbd>–<kbd>'</kbd> <kbd>Q</kbd>–<kbd>O</kbd> keys</span>
+  <span><kbd>1</kbd>–<kbd>=</kbd> FX … REC</span>
+  <span><kbd>[</kbd> <kbd>]</kbd> OCT</span>
+  <span><kbd>↑</kbd> <kbd>↓</kbd> SELECT</span>
+  <span><kbd>←</kbd> <kbd>→</kbd> ALGORITHM</span>
+  <span><kbd>Shift</kbd>-click holds a button</span>
+</p>
+<footer><small>Switch Blade @VERSION@ · the real firmware, in your browser</small></footer>
+</main>
+
+<script type="module">
+import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+// ------------------------------------------------------------------ the FM-1's controls (as web/emu/index.html)
+const B = { FX: 0, SCL: 1, ENV: 2, LFO: 3, EDIT: 4, GLO: 5, HOME: 6, SAVE: 7, ARP: 8, SEQ: 9, PLAY: 10, REC: 11, "OCT-": 12, "OCT+": 13 };
+const EN = { SELECT: 0, ALGORITHM: 1, PRESETS: 2, "KNOB 1": 3, "KNOB 2": 4, "KNOB 3": 5, "KNOB 4": 6 };
+const PLAY_GREEN = 14;
+const WHITE = [0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26];
+const BLACK = [1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25];
+const BLACK_AFTER = [0, 1, 2, 4, 5, 7, 8, 9, 11, 12, 14];
+const ROW1 = ["FX", "SCL", "ENV", "LFO", "EDIT", "GLO"], ROW2 = ["HOME", "SAVE", "ARP", "SEQ", "PLAY", "REC"];
+const KNOBS = ["MASTER", "SELECT", "PRESETS", "ALGORITHM", "KNOB 1", "KNOB 2", "KNOB 3", "KNOB 4"];
+// the panel in its own units (web/emu/index.html LAYOUTS.wide): 1000 x 624
+const L = { w: 1000, h: 624, screen: [292, 44, 256],
+  knobs: [[105, 100, 24], [215, 100, 24], [105, 205, 24], [215, 205, 24], [610, 100, 22], [714, 100, 22], [818, 100, 22], [922, 100, 22]],
+  trays: [[50, 250, 220, 50], [568, 160, 400, 140]], oct: [[60, 258, 90, 34], [170, 258, 90, 34]],
+  grid: [582, 174, 54, 48, 63, 62], keybed: [36, 332, 928, 256] };
+const STORE = "switchblade-play-flash";
+const U = 1 / 100, TOP = 0.36;                                    // panel units -> scene units; the face's height
+const X = (x) => (x - L.w / 2) * U, Z = (y) => (y - L.h / 2) * U;
+
+// ------------------------------------------------------------------ the scene
+const stage = document.getElementById("stage");
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+} catch {
+  stage.innerHTML = '<div class="nogl">This browser has no WebGL. <a href="flat.html">Play the flat version</a>.</div>';
+  throw new Error("no WebGL");
+}
+const touch = matchMedia("(pointer: coarse)").matches;
+renderer.setPixelRatio(Math.min(devicePixelRatio, touch ? 1.6 : 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.25;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+stage.prepend(renderer.domElement);
+renderer.domElement.tabIndex = 0;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(32, 16 / 10, 0.1, 200);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.enablePan = false;
+controls.minDistance = 9;
+controls.maxDistance = 26;
+controls.minPolarAngle = 0.02;
+controls.maxPolarAngle = 1.25;
+controls.minAzimuthAngle = -1.1;
+controls.maxAzimuthAngle = 1.1;
+controls.target.set(0, 0, 0.3);
+
+scene.add(new THREE.HemisphereLight(0xdfe6ff, 0x1a1014, 0.85));
+const key = new THREE.DirectionalLight(0xfff2e6, 2.2);
+key.position.set(-6, 14, 8);
+key.castShadow = true;
+key.shadow.mapSize.set(1024, 1024);
+Object.assign(key.shadow.camera, { left: -9, right: 9, top: 7, bottom: -7, near: 1, far: 40 });
+key.shadow.bias = -0.0008;
+scene.add(key);
+const rimPink = new THREE.PointLight(0xff2e88, 30, 30, 2);
+rimPink.position.set(-9, 3, -6);
+scene.add(rimPink);
+const rimOrange = new THREE.PointLight(0xff8a1f, 22, 30, 2);
+rimOrange.position.set(9, 3, -5);
+scene.add(rimOrange);
+
+// the desk: a dark surface that takes the device's shadow, fading into the background
+{
+  const c = document.createElement("canvas");
+  c.width = c.height = 512;
+  const g = c.getContext("2d"), grd = g.createRadialGradient(256, 256, 40, 256, 256, 256);
+  grd.addColorStop(0, "#fff");                                    // (an alphaMap reads the green channel: grey, opaque)
+  grd.addColorStop(1, "#000");
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 512, 512);
+  const alpha = new THREE.CanvasTexture(c);
+  const desk = new THREE.Mesh(new THREE.CircleGeometry(16, 64),
+    new THREE.MeshStandardMaterial({ color: 0x141012, roughness: 0.55, metalness: 0.1, alphaMap: alpha, transparent: true }));
+  desk.rotation.x = -Math.PI / 2;
+  desk.position.y = -0.36;
+  desk.receiveShadow = true;
+  scene.add(desk);
+}
+
+// ------------------------------------------------------------------ the FM-1
+const fm1 = new THREE.Group();
+scene.add(fm1);
+const body = new THREE.Mesh(new RoundedBoxGeometry(L.w * U, 0.72, L.h * U, 6, 0.32),
+  new THREE.MeshStandardMaterial({ color: 0x29292d, roughness: 0.6, metalness: 0.15 }));
+body.castShadow = body.receiveShadow = true;
+fm1.add(body);
+
+// the printed face: trays, the screen's bezel, the labels, the key bed (one canvas texture over the top)
+const FACE_S = 2;                                                 // canvas pixels per panel unit
+function drawFace() {
+  const c = document.createElement("canvas");
+  c.width = L.w * FACE_S;
+  c.height = L.h * FACE_S;
+  const g = c.getContext("2d");
+  g.scale(FACE_S, FACE_S);
+  const rr = (x, y, w, h, r, fill) => { g.beginPath(); g.roundRect(x, y, w, h, r); g.fillStyle = fill; g.fill(); };
+  rr(4, 4, L.w - 8, L.h - 8, 36, "#1d1d1f");
+  for (const [x, y, w, h] of L.trays) rr(x, y, w, h, 14, "#141415");
+  const [sx, sy, ss] = L.screen;
+  rr(sx, sy, ss, ss, 18, "#0b0b0c");
+  const [kx, ky, kw, kh] = L.keybed;
+  rr(kx, ky, kw, kh, 18, "#141415");
+  g.textAlign = "center";
+  g.fillStyle = "#d6d6d8";
+  g.font = "600 16px DotGothic16, sans-serif";
+  KNOBS.forEach((n, i) => {
+    const [x, y, r] = L.knobs[i];
+    g.beginPath(); g.arc(x, y, r + 7, 0, Math.PI * 2); g.fillStyle = "#141415"; g.fill();
+    g.fillStyle = "#d6d6d8";
+    g.fillText(n, x, y + r + 21);                                  // (below the knob: toward the viewer, never behind it)
+  });
+  g.font = "700 15px 'Space Grotesk', sans-serif";
+  g.fillStyle = "rgba(255,46,136,.9)";
+  g.textAlign = "left";
+  g.fillText("SWITCH BLADE", 40, 610 - 8);
+  return c;
+}
+const faceTex = new THREE.CanvasTexture(drawFace());
+faceTex.colorSpace = THREE.SRGBColorSpace;
+faceTex.anisotropy = 4;
+const face = new THREE.Mesh(new THREE.PlaneGeometry(L.w * U - 0.18, L.h * U - 0.18),
+  new THREE.MeshStandardMaterial({ map: faceTex, roughness: 0.7, metalness: 0.05, transparent: true }));
+face.rotation.x = -Math.PI / 2;
+face.position.y = TOP + 0.002;
+face.receiveShadow = true;
+fm1.add(face);
+document.fonts?.load("16px DotGothic16").then(() => { faceTex.image = drawFace(); faceTex.needsUpdate = true; }, () => {});
+
+// the screen: 240 x 240 from the firmware, nearest-neighbour, unlit (its own light)
+const scrCanvas = document.createElement("canvas");
+scrCanvas.width = scrCanvas.height = 240;
+const scrCtx = scrCanvas.getContext("2d");
+scrCtx.fillStyle = "#000";
+scrCtx.fillRect(0, 0, 240, 240);
+const scrImg = scrCtx.createImageData(240, 240);
+const scrTex = new THREE.CanvasTexture(scrCanvas);
+scrTex.colorSpace = THREE.SRGBColorSpace;
+scrTex.magFilter = THREE.NearestFilter;
+scrTex.minFilter = THREE.LinearFilter;
+scrTex.generateMipmaps = false;
+{
+  const [sx, sy, ss] = L.screen, inset = ss / 32, s = (ss - 2 * inset) * U;
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(s, s), new THREE.MeshBasicMaterial({ map: scrTex, toneMapped: false }));
+  scr.rotation.x = -Math.PI / 2;
+  scr.position.set(X(sx + ss / 2), TOP + 0.006, Z(sy + ss / 2));
+  fm1.add(scr);
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(s, s),          // a faint reflection over it
+    new THREE.MeshPhysicalMaterial({ color: 0x000000, transparent: true, opacity: 0.12, roughness: 0.05, metalness: 0, clearcoat: 1 }));
+  glass.rotation.x = -Math.PI / 2;
+  glass.position.set(X(sx + ss / 2), TOP + 0.01, Z(sy + ss / 2));
+  fm1.add(glass);
+}
+// RGB565 in the panel's byte order -> RGBA, through a table (once per frame, the page's thread)
+const RGBA = new Uint32Array(65536);
+{
+  const le = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
+  for (let v = 0; v < 65536; v++) {
+    const p = ((v >> 8) | (v << 8)) & 0xFFFF;
+    const r = Math.round(((p >> 11) & 31) * 255 / 31), gg = Math.round(((p >> 5) & 63) * 255 / 63), b = Math.round((p & 31) * 255 / 31);
+    RGBA[v] = le ? (255 << 24 | b << 16 | gg << 8 | r) >>> 0 : (r << 24 | gg << 16 | b << 8 | 255) >>> 0;
+  }
+}
+const scr32 = new Uint32Array(scrImg.data.buffer);
+function drawScreen(fb) {
+  for (let i = 0; i < 57600; i++) scr32[i] = RGBA[fb[i]];
+  scrCtx.putImageData(scrImg, 0, 0);
+  scrTex.needsUpdate = true;
+}
+
+// labels on the buttons' tops
+function labelTex(text, sub, ink) {
+  const c = document.createElement("canvas");
+  c.width = 256; c.height = 224;
+  const g = c.getContext("2d");
+  g.textAlign = "center";
+  g.fillStyle = ink;
+  g.font = "700 60px -apple-system, 'Helvetica Neue', Arial, sans-serif";
+  g.fillText(text, 128, sub ? 100 : 132);
+  if (sub) { g.font = "600 46px -apple-system, 'Helvetica Neue', Arial, sans-serif"; g.fillStyle = "#d6d6d8"; g.fillText(sub, 128, 168); }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+const picks = [];                                                 // meshes a pointer can hit: userData.control
+const buttons = [], keys = [], knobs = [];
+const COL = { part: new THREE.Color(0x2a2a2d), dim: new THREE.Color(0x3a3934), lit: new THREE.Color(0xfff4d6),
+              green: new THREE.Color(0x5fe08a), slit: new THREE.Color(0x3a3a3c), slitDim: new THREE.Color(0x77777b),
+              slitLit: new THREE.Color(0xececee), slitMid: new THREE.Color(0x9a9a9e) };
+function addButton([x, y, w, h], name, sub) {
+  const g = new THREE.Group(), H = 0.16;
+  const mat = new THREE.MeshStandardMaterial({ color: COL.part, roughness: 0.45, metalness: 0.05, emissive: 0x000000 });
+  const cap = new THREE.Mesh(new RoundedBoxGeometry(w * U, H, h * U, 4, 0.07), mat);
+  cap.castShadow = true;
+  g.add(cap);
+  const lab = new THREE.Mesh(new THREE.PlaneGeometry(w * U * 0.92, h * U * 0.92),
+    new THREE.MeshBasicMaterial({ map: labelTex(name, sub, name === "REC" ? "#ff453a" : "#d6d6d8"), transparent: true }));
+  lab.rotation.x = -Math.PI / 2;
+  lab.position.y = H / 2 + 0.002;
+  g.add(lab);
+  g.position.set(X(x + w / 2), TOP + H / 2, Z(y + h / 2));
+  fm1.add(g);
+  const b = { g, mat, lab, bit: B[name], name, rest: g.position.y };
+  cap.userData.control = { kind: "btn", b };
+  picks.push(cap);
+  buttons.push(b);
+}
+addButton(L.oct[0], "OCT-");
+addButton(L.oct[1], "OCT+");
+{
+  const [gx, gy, gw, gh, dx, dy] = L.grid;
+  for (let i = 0; i < 6; i++) {
+    addButton([gx + i * dx, gy, gw, gh], ROW1[i]);
+    addButton([gx + i * dx, gy + dy, gw, gh], ROW2[i], ROW2[i] === "PLAY" ? "STOP" : "");
+  }
+}
+{
+  const [x0, y0, w, h] = L.keybed, pitch = (w - 24) / 16, kw = pitch * 0.78, kh = h * 0.425, sw = Math.max(3, kw * 0.14);
+  // a pill (the key's outline: half-circle ends), extruded up with a small bevel (RoundedBoxGeometry cannot round more
+  // than half the thickness)
+  const pill = new THREE.Shape(), pw = kw * U, ph = kh * U, pr = pw / 2;
+  pill.moveTo(-pw / 2, -ph / 2 + pr);
+  pill.lineTo(-pw / 2, ph / 2 - pr);
+  pill.absarc(0, ph / 2 - pr, pr, Math.PI, 0, true);
+  pill.lineTo(pw / 2, -ph / 2 + pr);
+  pill.absarc(0, -ph / 2 + pr, pr, 0, Math.PI, true);
+  const keyGeo = new THREE.ExtrudeGeometry(pill, { depth: 0.1, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02,
+                                                    bevelSegments: 3, curveSegments: 16 });
+  keyGeo.rotateX(-Math.PI / 2);
+  keyGeo.translate(0, -0.05, 0);
+  const slitGeo = new THREE.PlaneGeometry(sw * U, (kh - kw * 0.8) * U);
+  const keyMat = new THREE.MeshStandardMaterial({ color: 0x0c0c0d, roughness: 0.35, metalness: 0.1 });
+  const addKey = (cx, cy, k) => {
+    const g = new THREE.Group();
+    const cap = new THREE.Mesh(keyGeo, keyMat);
+    cap.castShadow = true;
+    g.add(cap);
+    const mat = new THREE.MeshBasicMaterial({ color: COL.slit.clone(), toneMapped: false });
+    const slit = new THREE.Mesh(slitGeo, mat);
+    slit.rotation.x = -Math.PI / 2;
+    slit.position.y = 0.071;
+    g.add(slit);
+    g.position.set(X(cx), TOP + 0.07, Z(cy));
+    fm1.add(g);
+    const o = { g, mat, k, rest: g.position.y };
+    cap.userData.control = { kind: "key", o };
+    picks.push(cap);
+    keys[k] = o;
+  };
+  WHITE.forEach((k, i) => addKey(x0 + 12 + (i + 0.5) * pitch, y0 + h * 0.75, k));
+  BLACK_AFTER.forEach((a, j) => addKey(x0 + 12 + (a + 1) * pitch, y0 + h * 0.25, BLACK[j]));
+}
+{
+  const knobMat = new THREE.MeshStandardMaterial({ color: 0x2a2a2d, roughness: 0.38, metalness: 0.55 });
+  const skirtMat = new THREE.MeshStandardMaterial({ color: 0x151517, roughness: 0.6, metalness: 0.3 });
+  const tickMat = new THREE.MeshBasicMaterial({ color: 0xd6d6d8 });
+  KNOBS.forEach((n, i) => {
+    const [x, y, r] = L.knobs[i], R = r * U;
+    const g = new THREE.Group(), spin = new THREE.Group();
+    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(R * 1.18, R * 1.25, 0.08, 40), skirtMat);
+    skirt.position.y = 0.04;
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.92, R, 0.22, 40), knobMat);   /* (low: the labels stay visible) */
+    cap.position.y = 0.19;
+    cap.castShadow = true;
+    const tick = new THREE.Mesh(new THREE.BoxGeometry(R * 0.12, 0.02, R * 0.5), tickMat);
+    tick.position.set(0, 0.305, -R * 0.55);
+    spin.add(cap, tick);
+    g.add(skirt, spin);
+    const grab = new THREE.Mesh(new THREE.CylinderGeometry(R * 1.7, R * 1.7, 0.6, 16), new THREE.MeshBasicMaterial({ visible: false }));
+    grab.position.y = 0.3;
+    g.add(grab);
+    g.position.set(X(x), TOP, Z(y));
+    fm1.add(g);
+    const kn = { g, spin, name: n, role: n === "MASTER" ? "master" : EN[n] };
+    grab.userData.control = { kind: "knob", kn };
+    picks.push(grab);
+    knobs.push(kn);
+  });
+}
+
+// ------------------------------------------------------------------ views
+const VIEWS = { room: { pos: new THREE.Vector3(0, 11.5, 12.5), target: new THREE.Vector3(0, 0, 0.6) },
+                play: { pos: new THREE.Vector3(0, 17, 2.6), target: new THREE.Vector3(0, 0, 0.25) } };
+let flight = null;
+function setView(name, now = false) {
+  const v = VIEWS[name];
+  for (const b of document.querySelectorAll("#views button")) b.setAttribute("aria-pressed", b.dataset.view === name);
+  if (now) { camera.position.copy(v.pos); controls.target.copy(v.target); controls.update(); return; }
+  flight = { t: 0, p0: camera.position.clone(), t0: controls.target.clone(), v };
+}
+document.getElementById("views").addEventListener("click", (e) => { const v = e.target.dataset?.view; if (v) setView(v); });
+renderer.domElement.addEventListener("dblclick", () => setView(document.querySelector('#views [aria-pressed="true"]').dataset.view));
+function fit() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  // narrow screens: further back so the whole FM-1 fits
+  const k = Math.max(1, 1.45 / camera.aspect);
+  VIEWS.room.pos.set(0, 11.5 * k, 12.5 * k);
+  VIEWS.play.pos.set(0, 17 * k, 2.6 * k);
+  controls.maxDistance = 26 * k;
+  camera.updateProjectionMatrix();
+}
+new ResizeObserver(fit).observe(stage);
+fit();
+const QS = new URLSearchParams(location.search);                 // ?view=play opens in the play view; ?preview: no overlay
+setView(QS.get("view") === "play" || (touch && innerWidth < 700) ? "play" : "room", true);
+if (QS.has("preview")) document.getElementById("start").hidden = true;
+
+// ------------------------------------------------------------------ input
+let node = null, btnMask = 0, keyMask = 0, latched = 0, masterValue = 700;
+const angle = Object.fromEntries(KNOBS.map((n) => [n, 0]));
+angle.MASTER = -135 + 270 * masterValue / 1023;
+const btnBy = new Map(), keyBy = new Map();
+const send = (m) => { if (node) node.port.postMessage(m); };
+function syncButtons() {
+  let m = latched;
+  for (const b of btnBy.values()) m |= 1 << b;
+  if (m !== btnMask) { btnMask = m; send({ type: "buttons", mask: m }); }
+  for (const b of buttons) b.g.position.y = b.rest - (m & (1 << b.bit) ? 0.05 : 0);
+}
+function syncKeys() {
+  let m = 0;
+  for (const k of keyBy.values()) m |= 1 << k;
+  if (m !== keyMask) { keyMask = m; send({ type: "keys", mask: m }); }
+  keys.forEach((k, i) => { k.g.position.y = k.rest - (m & (1 << i) ? 0.05 : 0); });
+}
+function drawKnob(kn) { kn.spin.rotation.y = -THREE.MathUtils.degToRad(angle[kn.name]); }
+function setMaster(v) {
+  masterValue = Math.max(0, Math.min(1023, v));
+  angle.MASTER = -135 + 270 * masterValue / 1023;
+  send({ type: "master", value: masterValue });
+}
+function turn(kn, n) {
+  if (!n) return;
+  if (kn.role === "master") setMaster(masterValue + n * 16);
+  else { angle[kn.name] = (angle[kn.name] + n * 18) % 360; send({ type: "enc", role: kn.role, n }); }
+  drawKnob(kn);
+}
+knobs.forEach(drawKnob);
+
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+function hitAt(e) {
+  const r = renderer.domElement.getBoundingClientRect();
+  ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const h = ray.intersectObjects(picks, false);
+  if (!h.length) return null;
+  const knob = h.find((x) => x.object.userData.control.kind === "knob");   // the knobs' grab zones win
+  return (knob || h[0]).object.userData.control;
+}
+const drags = new Map();                                          // pointerId -> {kind, ...}
+// capture phase on the stage: a control under the pointer takes it before OrbitControls on the canvas
+stage.addEventListener("pointerdown", (e) => {
+  if (e.target !== renderer.domElement) return;
+  const c = hitAt(e);
+  if (!c) return;                                                 // the background: the camera's
+  e.stopPropagation();
+  e.preventDefault();
+  renderer.domElement.setPointerCapture(e.pointerId);
+  if (c.kind === "btn") {
+    const bit = c.b.bit;
+    if (e.shiftKey || e.button === 2) { latched ^= 1 << bit; syncButtons(); return; }
+    if (latched & (1 << bit)) { latched &= ~(1 << bit); syncButtons(); return; }
+    btnBy.set("p" + e.pointerId, bit);
+    drags.set(e.pointerId, { kind: "btn" });
+    syncButtons();
+  } else if (c.kind === "key") {
+    keyBy.set("p" + e.pointerId, c.o.k);
+    drags.set(e.pointerId, { kind: "key" });
+    syncKeys();
+  } else {
+    drags.set(e.pointerId, { kind: "knob", kn: c.kn, x: e.clientX, y: e.clientY, acc: 0 });
+  }
+}, { capture: true });
+stage.addEventListener("pointermove", (e) => {
+  const d = drags.get(e.pointerId);
+  if (!d) {                                                       // hover: what is under the pointer
+    if (e.pointerType === "mouse" && e.target === renderer.domElement && !e.buttons) {
+      const c = hitAt(e);
+      renderer.domElement.style.cursor = !c ? "grab" : c.kind === "knob" ? "ns-resize" : "pointer";
+    }
+    return;
+  }
+  e.stopPropagation();
+  if (d.kind === "knob") {
+    const dx = e.clientX - d.x, dy = d.y - e.clientY;             // up or right: clockwise
+    d.acc += Math.abs(dx) > Math.abs(dy) ? dx : dy;
+    d.x = e.clientX; d.y = e.clientY;
+    const step = d.kn.role === "master" ? 3 : 8, n = Math.trunc(d.acc / step);
+    if (n) { d.acc -= n * step; turn(d.kn, n); }
+  } else if (d.kind === "key") {                                  // a glide along the keys plays each one
+    const c = hitAt(e);
+    if (c && c.kind === "key" && keyBy.get("p" + e.pointerId) !== c.o.k) { keyBy.set("p" + e.pointerId, c.o.k); syncKeys(); }
+  }
+}, { capture: true });
+function release(e) {
+  if (!drags.delete(e.pointerId)) return;
+  const id = "p" + e.pointerId;
+  if (btnBy.delete(id)) syncButtons();
+  if (keyBy.delete(id)) syncKeys();
+}
+for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) stage.addEventListener(t, release, { capture: true });
+stage.addEventListener("contextmenu", (e) => e.preventDefault());
+let wheelAcc = 0;
+stage.addEventListener("wheel", (e) => {
+  const c = hitAt(e);
+  if (!c || c.kind !== "knob") return;                            // elsewhere: OrbitControls' zoom
+  e.preventDefault();
+  e.stopPropagation();
+  const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+  if (Math.abs(dy) >= 50) { turn(c.kn, dy < 0 ? 1 : -1); wheelAcc = 0; return; }
+  wheelAcc -= dy;
+  const n = Math.trunc(wheelAcc / 25);
+  if (n) { wheelAcc -= n * 25; turn(c.kn, n); }
+}, { capture: true, passive: false });
+
+// the computer keyboard (web/emu/index.html's map)
+const KEYMAP = {};
+["KeyZ", "KeyX", "KeyC", "KeyV", "KeyB", "KeyN", "KeyM", "Comma", "Period", "Slash"].forEach((c, i) => KEYMAP[c] = { key: WHITE[i] });
+[["KeyS", 1], ["KeyD", 3], ["KeyF", 5], ["KeyH", 8], ["KeyJ", 10], ["KeyL", 13], ["Semicolon", 15], ["Quote", 17]].forEach(([c, k]) => KEYMAP[c] = { key: k });
+["KeyQ", "KeyW", "KeyE", "KeyR", "KeyT", "KeyY", "KeyU", "KeyI", "KeyO"].forEach((c, i) => KEYMAP[c] = { key: 18 + i });
+["Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6", "Digit7", "Digit8", "Digit9", "Digit0", "Minus", "Equal"]
+  .forEach((c, i) => KEYMAP[c] = { btn: B[[...ROW1, ...ROW2][i]] });
+Object.assign(KEYMAP, { BracketLeft: { btn: B["OCT-"] }, BracketRight: { btn: B["OCT+"] } });
+const ARROWS = { ArrowUp: [EN.SELECT, 1], ArrowDown: [EN.SELECT, -1], ArrowRight: [EN.ALGORITHM, 1], ArrowLeft: [EN.ALGORITHM, -1] };
+addEventListener("keydown", (e) => {
+  if (!node || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (ARROWS[e.code]) { const [r, n] = ARROWS[e.code]; turn(knobs.find((k) => k.role === r), n); e.preventDefault(); return; }
+  const m = KEYMAP[e.code];
+  if (!m) return;
+  e.preventDefault();
+  if (e.repeat) return;
+  if (m.key !== undefined) { keyBy.set("k" + e.code, m.key); syncKeys(); }
+  else { btnBy.set("k" + e.code, m.btn); syncButtons(); }
+});
+addEventListener("keyup", (e) => {
+  const id = "k" + e.code;
+  if (keyBy.delete(id)) syncKeys();
+  if (btnBy.delete(id)) syncButtons();
+});
+addEventListener("blur", () => {
+  for (const id of [...btnBy.keys()]) if (id[0] !== "p") btnBy.delete(id);
+  for (const id of [...keyBy.keys()]) if (id[0] !== "p") keyBy.delete(id);
+  syncButtons();
+  syncKeys();
+});
+
+// ------------------------------------------------------------------ the lights (web/emu/index.html drawLights)
+let leds = [0, 0, 0, 0, 0, 0, 0, 0], anim = null;
+const lin = (c) => [c.r, c.g, c.b];
+const tmp = new THREE.Color();
+function lights(t) {
+  const [litB, litK, dimB, dimK, dimLo, brB, brK, midK] = leds;
+  const peak = dimLo ? 0.58 : 0.8, br = (0.5 - 0.5 * Math.cos(t / 1130 * Math.PI * 2)) * peak;   // ~1.1 s breath
+  for (const b of buttons) {
+    const bit = 1 << b.bit, green = b.bit === B.PLAY && (litB & (1 << PLAY_GREEN));
+    let c = COL.part, e = 0;
+    if (anim) { const q = anim[b.bit], s = Math.min(q & 127, 64) / 64; tmp.copy(COL.dim).lerp(COL.lit, s); c = tmp; e = s; }
+    else if (green) { c = COL.green; e = 1; }
+    else if (litB & bit) { c = COL.lit; e = 1; }
+    else if (brB & bit) { tmp.copy(COL.dim).lerp(COL.lit, br); c = tmp; e = br; }
+    else if (dimB & bit) { c = COL.dim; e = 0.12; }
+    b.mat.color.copy(c);
+    b.mat.emissive.copy(c).multiplyScalar(e * 0.9);
+    b.lab.material.color.set(e > 0.5 ? 0x2a2a2d : 0xffffff);       // (a lit button: dark ink, as the flat page)
+  }
+  keys.forEach((k, i) => {
+    const bit = 1 << i;
+    let c;
+    if (anim) { const q = anim[14 + i], s = Math.min(q & 127, 64) / 64; c = tmp.copy(q & 128 ? COL.slitDim : COL.slit).lerp(COL.slitLit, s); }
+    else if (litK & bit) c = COL.slitLit;
+    else if (brK & bit) c = tmp.copy(COL.slit).lerp(COL.slitLit, br);
+    else if (midK & bit) c = COL.slitMid;
+    else if (dimK & bit) c = COL.slitDim;
+    else c = COL.slit;
+    k.mat.color.copy(c);
+  });
+}
+
+// ------------------------------------------------------------------ the render loop
+const clock = new THREE.Clock();
+function frame() {
+  if (flight) {
+    flight.t = Math.min(1, flight.t + clock.getDelta() / 0.7);
+    const s = flight.t * flight.t * (3 - 2 * flight.t);
+    camera.position.lerpVectors(flight.p0, flight.v.pos, s);
+    controls.target.lerpVectors(flight.t0, flight.v.target, s);
+    if (flight.t >= 1) flight = null;
+  } else clock.getDelta();
+  controls.update();
+  lights(performance.now());
+  renderer.render(scene, camera);
+}
+renderer.setAnimationLoop(frame);
+document.addEventListener("visibilitychange", () => {
+  renderer.setAnimationLoop(document.hidden ? null : frame);
+  send({ type: "visible", on: !document.hidden });
+});
+
+// ------------------------------------------------------------------ the flash, kept in this browser
+function loadFlash() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORE) || "{}"), out = {};
+    for (const [off, b64] of Object.entries(raw)) out[off] = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    return out;
+  } catch { return {}; }
+}
+function saveFlash(sectors) {
+  try {
+    const raw = {};
+    for (const [off, u8] of Object.entries(sectors)) {
+      let s = "";
+      for (let i = 0; i < u8.length; i += 4096) s += String.fromCharCode.apply(null, u8.subarray(i, i + 4096));
+      raw[off] = btoa(s);
+    }
+    localStorage.setItem(STORE, JSON.stringify(raw));
+    return true;
+  } catch { return false; }
+}
+
+// ------------------------------------------------------------------ MIDI in: channel messages to the firmware
+async function midiOn() {
+  if (!navigator.requestMIDIAccess) return;
+  try {
+    const access = await navigator.requestMIDIAccess();
+    const bind = () => {
+      for (const input of access.inputs.values())
+        input.onmidimessage = (e) => {
+          const d = e.data;
+          if (d.length >= 2 && d[0] >= 0x80 && d[0] < 0xF0) send({ type: "midi", data: [d[0], d[1], d[2] || 0] });
+        };
+    };
+    access.onstatechange = bind;
+    bind();
+  } catch { /* no permission: the panel only */ }
+}
+
+// ------------------------------------------------------------------ switching on
+const status = document.getElementById("status"), demoBtn = document.getElementById("demo"), demoHint = document.getElementById("demo-hint");
+let demoOn = 0;
+const say = (t) => { status.textContent = t; status.hidden = !t; };
+async function switchOn() {
+  const go = document.getElementById("go");
+  go.disabled = true;
+  go.textContent = "Starting…";
+  try {
+    const ac = new AudioContext({ sampleRate: 44100, latencyHint: "interactive" });
+    const [wasm] = await Promise.all([
+      fetch("felucca.wasm").then((r) => { if (!r.ok) throw new Error(`felucca.wasm: ${r.status}`); return r.arrayBuffer(); }),
+      ac.audioWorklet.addModule("worklet.js")]);
+    node = new AudioWorkletNode(ac, "felucca", { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
+    node.connect(ac.destination);
+    let warned = false;
+    await new Promise((res, rej) => {
+      node.port.onmessage = (e) => {
+        const m = e.data;
+        if (m.type === "ready") res();
+        else if (m.type === "error") rej(new Error(m.message));
+        else if (m.type === "frame") {
+          if (m.fb) drawScreen(m.fb);
+          if (m.leds) { leds = m.leds; anim = m.anim; }
+          if (m.sectors && !saveFlash(m.sectors) && !warned) { warned = true; console.warn("Switch Blade: this browser does not keep the saves."); }
+          if (m.demo !== undefined) {
+            demoOn = m.demo;
+            demoBtn.textContent = demoOn ? "Stop the demo" : "Play the demo song";
+          }
+        }
+      };
+      node.port.postMessage({ type: "load", wasm, sectors: loadFlash(), master: masterValue }, [wasm]);
+    });
+    await ac.resume();
+    document.getElementById("start").hidden = true;
+    demoBtn.disabled = false;
+    demoHint.textContent = "About a minute, four machines playing.";
+    syncButtons();
+    syncKeys();
+    send({ type: "visible", on: !document.hidden });
+    renderer.domElement.focus();
+    midiOn();
+  } catch (err) {
+    node = null;
+    go.disabled = false;
+    go.textContent = "Switch on";
+    say("Could not start: " + (err && err.message || err) + ". A current Chrome, Edge, Firefox or Safari should work.");
+  }
+}
+document.getElementById("go").addEventListener("click", switchOn);
+demoBtn.addEventListener("click", () => send({ type: "demo", on: !demoOn }));
+
+// in a frame on the site: tell the parent how tall this page is (as the flat page does)
+const post = () => { if (parent !== window) parent.postMessage({ type: "sb-play-height", h: document.documentElement.scrollHeight }, "*"); };
+new ResizeObserver(post).observe(document.body);
+addEventListener("load", post);
+</script>
+</body>
+</html>
