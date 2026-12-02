@@ -204,7 +204,7 @@ mkdir -p build/ui_new/ppm build/ui_slot && build/host/ui_render build/ui_new bui
 
 ## Switch Blade: rename and boot logo (UI.1, 2026-10-19)
 - User-visible name is **Switch Blade**: splash, USB product string (`usb.c` STR2), console banner, MENU > INFO > FIRMWARE, editor INFO string, release package `switchblade-X.Y.fwsc`. Unchanged: installer identity `FM-1_940`, the FOR4 format, machine names, C identifiers, the folder name.
-- Boot logo: `assets/switchblade_logo.jpg` -> `tools/gen_logo.py` (run by `build.py`) -> `build/gen/ui_logo.h` (236x135, <= 128 colours, index 0 black, 8 bpp + RGB565 palette, `const`). `draw_splash` blits it row by row to the LCD in its own colours (not themed). Tests: `tests/switchblade_test.py`, `tests/usb_desc_test.c`, `tests/ui_render.c` splash.
+- Boot logo: `assets/switchblade_logo.svg` (the artwork; rendered on black to `assets/switchblade_logo.png`) -> `tools/gen_logo.py` (run by `build.py`) -> `build/gen/ui_logo.h` (the wordmark fitted inside 236x135 by its shape, <= 128 colours, index 0 black, 8 bpp + RGB565 palette, `const`). `draw_splash` blits it row by row to the LCD in its own colours (not themed). Tests: `tests/switchblade_test.py`, `tests/usb_desc_test.c`, `tests/ui_render.c` splash.
 
 ## Switch Blade: machine themes and trims (UI.2 + UI.3, 2026-10-19)
 - **MENU > COLOR > MACHINE** is value 0 and the default of fresh settings: the palette follows the selected track's machine (`UI_MACHINE_PALS` in `tools/gen_ui_palettes.py`, engine order OB-Z WAVE ACID DRIFT; ACID is a light palette). Fixed palettes are values 1..10, CUSTOM is value 11 (`COLOR_CUSTOM`, only while one is stored); a fixed palette or CUSTOM pins the look and has no trim.
