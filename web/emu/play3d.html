@@ -42,7 +42,13 @@ kbd { font: 600 11px ui-monospace, Menlo, monospace; color: var(--fg); border: 1
 footer { margin: 10px 0 0; text-align: center; color: rgba(239,239,233,.4); font-size: 11px; }
 footer a { color: rgba(239,239,233,.6); }
 .nogl { display: grid; place-content: center; height: 100%; color: var(--dim); text-align: center; padding: 16px; }
+/* ?fill: the page fills its window (the site's full-screen player): the stage takes the height the bar leaves */
+html.fill, html.fill body { height: 100%; }
+html.fill main { max-width: none; height: 100%; box-sizing: border-box; display: flex; flex-direction: column; padding: 0 0 10px; }
+html.fill .stage { flex: 1; min-height: 0; aspect-ratio: auto; border-radius: 0; }
+html.fill footer { display: none; }
 </style>
+<script>if (/[?&]fill(&|=|$)/.test(location.search)) document.documentElement.classList.add("fill");</script>
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
