@@ -193,7 +193,7 @@ function drawFace() {
     const [x, y, r] = L.knobs[i];
     g.beginPath(); g.arc(x, y, r + 7, 0, Math.PI * 2); g.fillStyle = "#141415"; g.fill();
     g.fillStyle = "#d6d6d8";
-    g.fillText(n, x, y + r + 21);                                  // (below the knob: toward the viewer, never behind it)
+    g.fillText(n, x, y - r - 27);                                  // (above: the knobs are low enough not to hide it)
   });
   g.font = "700 15px 'Space Grotesk', sans-serif";
   g.fillStyle = "rgba(255,46,136,.9)";
@@ -345,11 +345,11 @@ addButton(L.oct[1], "OCT+");
     const g = new THREE.Group(), spin = new THREE.Group();
     const skirt = new THREE.Mesh(new THREE.CylinderGeometry(R * 1.18, R * 1.25, 0.08, 40), skirtMat);
     skirt.position.y = 0.04;
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.92, R, 0.22, 40), knobMat);   /* (low: the labels stay visible) */
-    cap.position.y = 0.19;
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.92, R, 0.12, 40), knobMat);   /* (low, as the FM-1's encoders: the labels above stay visible) */
+    cap.position.y = 0.14;
     cap.castShadow = true;
     const tick = new THREE.Mesh(new THREE.BoxGeometry(R * 0.12, 0.02, R * 0.5), tickMat);
-    tick.position.set(0, 0.305, -R * 0.55);
+    tick.position.set(0, 0.205, -R * 0.55);
     spin.add(cap, tick);
     g.add(skirt, spin);
     const grab = new THREE.Mesh(new THREE.CylinderGeometry(R * 1.7, R * 1.7, 0.6, 16), new THREE.MeshBasicMaterial({ visible: false }));
@@ -365,7 +365,7 @@ addButton(L.oct[1], "OCT+");
 }
 
 // ------------------------------------------------------------------ views
-const VIEWS = { room: { pos: new THREE.Vector3(0, 11.5, 12.5), target: new THREE.Vector3(0, 0, 0.6) },
+const VIEWS = { room: { pos: new THREE.Vector3(0, 13, 10.5), target: new THREE.Vector3(0, 0, 0.6) },
                 play: { pos: new THREE.Vector3(0, 17, 2.6), target: new THREE.Vector3(0, 0, 0.25) } };
 let flight = null;
 function setView(name, now = false) {
@@ -382,7 +382,7 @@ function fit() {
   camera.aspect = w / h;
   // narrow screens: further back so the whole FM-1 fits
   const k = Math.max(1, 1.45 / camera.aspect);
-  VIEWS.room.pos.set(0, 11.5 * k, 12.5 * k);
+  VIEWS.room.pos.set(0, 13 * k, 10.5 * k);
   VIEWS.play.pos.set(0, 17 * k, 2.6 * k);
   controls.maxDistance = 26 * k;
   camera.updateProjectionMatrix();
