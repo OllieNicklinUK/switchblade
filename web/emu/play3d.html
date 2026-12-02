@@ -22,7 +22,7 @@ main { max-width: 1100px; margin: 0 auto; padding: 8px 8px 16px; }
 @media (orientation: portrait) and (max-width: 700px) { .stage { aspect-ratio: 3 / 4; } }
 .stage canvas { display: block; width: 100%; height: 100%; outline: none; }
 .start { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px;
-         background: rgba(7,7,7,.72); backdrop-filter: blur(3px); text-align: center; padding: 16px; }
+         background: rgba(7,7,7,.78); text-align: center; padding: 16px; }   /* (no backdrop blur: it re-blurred the canvas every frame) */
 .start[hidden] { display: none; }
 .start button { font: 700 18px 'Space Grotesk', sans-serif; color: #fff; border: 0; border-radius: 3px; cursor: pointer;
                 padding: 16px 30px; background: var(--grad); box-shadow: 0 10px 40px rgba(255,46,136,.4), inset 0 1px 0 rgba(255,255,255,.25); }
@@ -87,6 +87,11 @@ html.fill footer { display: none; }
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+// drawing on demand (a page around this one scrolls smoothly): a frame is drawn only for a while after something
+// changed (input, a screen frame from the firmware, a camera flight, the controls easing out), never while off screen
+let until = 0;
+function wake(ms = 700) { until = Math.max(until, performance.now() + ms); }
 
 // ------------------------------------------------------------------ the FM-1's controls (as web/emu/index.html)
 const B = { FX: 0, SCL: 1, ENV: 2, LFO: 3, EDIT: 4, GLO: 5, HOME: 6, SAVE: 7, ARP: 8, SEQ: 9, PLAY: 10, REC: 11, "OCT-": 12, "OCT+": 13 };
@@ -217,8 +222,8 @@ face.rotation.x = -Math.PI / 2;
 face.position.y = TOP + 0.002;
 face.receiveShadow = true;
 fm1.add(face);
-document.fonts?.load("16px DotGothic16").then(() => { faceTex.image = drawFace(); faceTex.needsUpdate = true; }, () => {});
-logoImg.decode().then(() => { faceTex.image = drawFace(); faceTex.needsUpdate = true; }, () => {});
+document.fonts?.load("16px DotGothic16").then(() => { faceTex.image = drawFace(); faceTex.needsUpdate = true; wake(); }, () => {});
+logoImg.decode().then(() => { faceTex.image = drawFace(); faceTex.needsUpdate = true; wake(); }, () => {});
 
 // the screen: 240 x 240 from the firmware, nearest-neighbour, unlit (its own light)
 const scrCanvas = document.createElement("canvas");
@@ -379,6 +384,7 @@ let flight = null;
 function setView(name, now = false) {
   const v = VIEWS[name];
   for (const b of document.querySelectorAll("#views button")) b.setAttribute("aria-pressed", b.dataset.view === name);
+  wake(1200);
   if (now) { camera.position.copy(v.pos); controls.target.copy(v.target); controls.update(); return; }
   flight = { t: 0, p0: camera.position.clone(), t0: controls.target.clone(), v };
 }
@@ -394,6 +400,7 @@ function fit() {
   VIEWS.play.pos.set(0, 17 * k, 2.6 * k);
   controls.maxDistance = 26 * k;
   camera.updateProjectionMatrix();
+  wake();
 }
 new ResizeObserver(fit).observe(stage);
 fit();
@@ -575,6 +582,7 @@ function lights(t) {
 // ------------------------------------------------------------------ the render loop
 const clock = new THREE.Clock();
 function frame() {
+  const now = performance.now(), flying = !!flight;
   if (flight) {
     flight.t = Math.min(1, flight.t + clock.getDelta() / 0.7);
     const s = flight.t * flight.t * (3 - 2 * flight.t);
@@ -582,13 +590,23 @@ function frame() {
     controls.target.lerpVectors(flight.t0, flight.v.target, s);
     if (flight.t >= 1) flight = null;
   } else clock.getDelta();
-  controls.update();
-  lights(performance.now());
+  const moved = controls.update();                              // (true while the damping eases out)
+  if (!(moved || flying || now < until)) return;                // nothing changed: the last frame stands
+  lights(now);
   renderer.render(scene, camera);
 }
-renderer.setAnimationLoop(frame);
+// on screen and the tab visible: the loop runs (still drawing only on change); otherwise it stops
+let onScreen = true;
+const loop = () => renderer.setAnimationLoop(onScreen && !document.hidden ? frame : null);
+loop();
+for (const ev of ["pointerdown", "pointermove", "pointerup", "wheel"]) stage.addEventListener(ev, () => wake(), { passive: true });
+addEventListener("keydown", () => wake());
+addEventListener("keyup", () => wake());
+if ("IntersectionObserver" in window)
+  new IntersectionObserver((es) => { onScreen = es[es.length - 1].isIntersecting; if (onScreen) wake(); loop(); }).observe(stage);
 document.addEventListener("visibilitychange", () => {
-  renderer.setAnimationLoop(document.hidden ? null : frame);
+  if (!document.hidden) wake();
+  loop();
   send({ type: "visible", on: !document.hidden });
 });
 
@@ -652,6 +670,7 @@ async function switchOn() {
         if (m.type === "ready") res();
         else if (m.type === "error") rej(new Error(m.message));
         else if (m.type === "frame") {
+          wake(250);
           if (m.fb) drawScreen(m.fb);
           if (m.leds) { leds = m.leds; anim = m.anim; }
           if (m.sectors && !saveFlash(m.sectors) && !warned) { warned = true; console.warn("Switch Blade: this browser does not keep the saves."); }
