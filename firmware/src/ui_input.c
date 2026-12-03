@@ -1216,8 +1216,9 @@ static void seq_entry(uint32_t pressed)
 }
 
 /* OCT+ held + PRESETS = the machine (V2): OM_HELD while OCT+ is down from a press that would have changed the octave
- * (it now does that on release), OM_SWITCHED once PRESETS has switched the machine in that hold (then no octave) */
-enum { OM_HELD = 1, OM_SWITCHED = 2 };
+ * (it now does that on release), OM_SWITCHED once PRESETS has switched the machine in that hold (then no octave);
+ * OM_TEMPO once KNOB 1 has turned the tempo in that hold (oct_tempo: no octave either) */
+enum { OM_HELD = 1, OM_SWITCHED = 2, OM_TEMPO = 4 };
 static uint8_t oct_mach;
 
 /* Discussions #92 / #94: the PRESETS knob by page (the menu, a dialog, NAME and the layers: ui_input before this).
@@ -1417,6 +1418,31 @@ static void ui_notices(void)
             midi_t = fm1_ms;
         }
     }
+}
+
+/* OCT+ held + KNOB 1 = the tempo (the plan 2026-12-03 Phase 2), on every screen whose knobs reach the page loop below:
+ * HOME, the value pages, EDIT, STEP, GLOBAL (where OCT+ does nothing else; KNOB 1 alone stays the scene highlight).
+ * GLO + SELECT and CLOCK's KNOB 1 still set it too. 1 = the turn is the tempo's (no page edit, motion or lock).
+ * Precedence where holds overlap (each wins over the tempo):
+ *   - FX or another layer's button held: KNOB 1 is the layer's (FX: the FILTER macro); the page loop does not run;
+ *   - LFO held (MOMENTARY): OCT+ means KEEP there (mom_down);
+ *   - a step held on STEP: KNOB 1 is its parameter lock (lock_held).
+ * Not where OCT+ answers on release (a dialog, an action page, a SET layer, MIDI LEARN): its answer would follow the
+ * turn. The menu and NAME return before the knobs. External clock: nothing changes, TEMPO: CLK IS EXT */
+static int oct_tempo(int32_t s)
+{
+    if (!((fm1_in.buttons >> panel.btn[B_OCTUP]) & 1u) || mom_down() || lock_held() || ui.confirm || act_cols() ||
+        layer_set_open() || ui.ml.on)
+        return 0;
+    if (oct_mach)
+        oct_mach |= OM_TEMPO;                           /* (no octave on OCT+'s release) */
+    if (song.g[G_CLOCK]) {
+        ui_message("TEMPO: CLK IS EXT");
+        return 1;
+    }
+    song.g[G_BPM] = (int16_t)clamp(song.g[G_BPM] + accel(EN_K1, s, 200), GP[G_BPM].min, GP[G_BPM].max);
+    ui.bpm_t = 40;                                      /* the header's BPM lights up, as GLO + SELECT's */
+    return 1;
 }
 
 static void ui_input(void)
@@ -1662,7 +1688,7 @@ static void ui_input(void)
         }
     }
     if (oct_mach && !((fm1_in.buttons >> panel.btn[B_OCTUP]) & 1u)) {   /* OCT+ let go: */
-        if (!(oct_mach & OM_SWITCHED))                  /* a tap (no machine switched while held): up an octave */
+        if (!(oct_mach & (OM_SWITCHED | OM_TEMPO)))     /* a tap (no machine switched, no tempo turned): an octave up */
             song.octave += song.octave < 3 ? 1 : 0;
         oct_mach = 0;
     }
@@ -1736,6 +1762,8 @@ static void ui_input(void)
         int16_t *hv;
         uint64_t held;
         if ((s = panel_enc(EN_K1 + k)) == 0)
+            continue;
+        if (k == 0u && oct_tempo(s))                    /* OCT+ held + KNOB 1: the tempo (oct_tempo) */
             continue;
         if (mom_down())                                 /* (LFO + a knob, MOMENTARY or not: LFO's release opens no page) */
             ui.pg_down &= (uint16_t)~(1u << panel.btn[B_LFO]);

@@ -150,3 +150,23 @@ are fine, and so is the backup from step 0.
 
 The CPU readings (0.2-beta mix, A, B, C), whether saving held, anything that clicked, stuck or looked wrong, and your
 first impression of CZ-Z's sound.
+
+## 7. Build 2.1-test1 (plan 2026-12-03, Phases 1 + 2)
+
+Install `build/2.1-test1-site` as in step 1. Your projects and scenes from 2.0 load unchanged.
+
+**Preset names** (every factory name now fits HOME's large type):
+- [ ] On HOME, turn PRESETS through each machine: every name on the selected (big) part is in the large type; none
+      drops to the small one. The full old -> new list is in `docs/V2_BASELINE.md` (Phase 1): note any you want different.
+- [ ] SAVE > USER > save a sound and type a name: NAME stops at 10 characters (the count shows /10). A project name
+      still takes 12.
+
+**Tempo on OCT+ + KNOB 1:**
+- [ ] On HOME, hold OCT+ and turn KNOB 1: the tempo moves (the header's BPM lights), a slow click is one BPM, a fast
+      turn goes faster. Let go of OCT+: the octave has not changed. Tap OCT+ alone: an octave up, as before.
+- [ ] The same on a value page (FILTER), on STEP and on GLOBAL (the scene highlight does not move).
+- [ ] While playing: the tempo follows smoothly, nothing clicks.
+- [ ] Hold FX and OCT+ and turn KNOB 1: the FILTER macro moves, not the tempo. With LFO held (MOMENTARY): KNOB 1 is
+      MOMENTARY's. With a step held on STEP: KNOB 1 locks the step.
+- [ ] GLO + SELECT still sets the tempo too.
+- [ ] With MENU > CLOCK on external MIDI clock: OCT+ + KNOB 1 shows TEMPO: CLK IS EXT and changes nothing.

@@ -8366,6 +8366,103 @@ static int test_help(void)
 /* Task 5.3: ACID reads a step's accent and slide, and the big UI edits both. On track 3 (trk[2]) with the ACID machine
  * set explicitly: STEP page, step 1, FLAG (KNOB 4) up to A+S -> flags == ACC | SLD; played, step 2 starts as a slide
  * (t->slide_glide, seq.c) and step 1 as an accent (velocity 127) */
+/* the plan 2026-12-03 Phase 2: OCT+ held + KNOB 1 = the tempo (ui_input.c oct_tempo) */
+static int oct_k1(int32_t n) { int16_t b = song.g[G_BPM]; btn_down(B_OCTUP); frame(); turn(EN_K1, n); return song.g[G_BPM] - b; }
+static int test_oct_tempo(void)
+{
+    int bad = 0, ok, d1, d2;
+    uint32_t hl;
+    int16_t c0;
+    const uint32_t kid = 0;
+    ui_power_on(); go_home(); frame();
+    song.octave = 0;
+    song.g[G_CLOCK] = 0;
+    song.g[G_BPM] = 120;
+    c0 = TSEL->p[ENGINES[TSEL->eng_req]->knob[kid]];
+    d1 = oct_k1(1);
+    ok = d1 == 1 && TSEL->p[ENGINES[TSEL->eng_req]->knob[kid]] == c0 && ui.bpm_t;
+    btn_up(B_OCTUP); frame();
+    bad += check("OCT+ held + KNOB 1 on HOME: the tempo a step, HOME's KNOB 1 untouched, the header's BPM lit", ok);
+    bad += check("..OCT+ let go after the turn: no octave", song.octave == 0);
+    press(B_OCTUP);
+    bad += check("..OCT+ tapped without a turn: an octave up, as before", song.octave == 1);
+    song.octave = 0;
+    knob_rest();
+    song.g[G_BPM] = 120;
+    d1 = oct_k1(12);
+    btn_up(B_OCTUP); frame();
+    knob_rest();
+    song.g[G_BPM] = 120;
+    btn_down(B_GLO); frame(); turn(EN_SELECT, 12); d2 = song.g[G_BPM] - 120; btn_up(B_GLO); frame();
+    oct_back();                                         /* (the GLO layer's combo closed; OCT- also took an octave) */
+    song.octave = 0;
+    bad += check("..a fast turn accelerates, by GLO + SELECT's law (the same 12 detents, the same tempo)", d1 > 12 && d1 == d2);
+    knob_rest();
+    song.g[G_BPM] = 238;
+    (void)oct_k1(40);
+    ok = song.g[G_BPM] == GP[G_BPM].max;
+    btn_up(B_OCTUP); frame();
+    song.g[G_BPM] = 42;
+    (void)oct_k1(-40);
+    ok = ok && song.g[G_BPM] == GP[G_BPM].min;    btn_up(B_OCTUP); frame();
+    bad += check("..clamped at 40 and 240", ok && GP[G_BPM].min == 40 && GP[G_BPM].max == 240);
+    song.g[G_BPM] = 120;
+    song.octave = 0;
+    song.g[G_CLOCK] = 1;
+    ui.msg_t = 0;
+    d1 = oct_k1(3);
+    ok = d1 == 0 && msg_is("TEMPO: CLK IS EXT");
+    btn_up(B_OCTUP); frame();
+    song.g[G_CLOCK] = 0;
+    bad += check("..external clock: the tempo unchanged, TEMPO: CLK IS EXT; no octave on the release", ok && song.octave == 0);
+    /* the other screens */
+    go_title("FILTER"); frame();
+    c0 = song.g[G_BPM];
+    {
+        int16_t pv[sizeof TSEL->p / sizeof TSEL->p[0]];
+        memcpy(pv, TSEL->p, sizeof pv);
+        d1 = oct_k1(2);
+        ok = d1 > 0 && !memcmp(pv, TSEL->p, sizeof pv);   /* (no parameter of the track moved) */
+    }
+    btn_up(B_OCTUP); frame();
+    bad += check("..on a value page (FILTER): the tempo, not the page's KNOB 1", ok && str_eq(cur_page()->title, "FILTER"));
+    go_page(GR_ROLL); frame();
+    d1 = oct_k1(2);
+    btn_up(B_OCTUP); frame();
+    bad += check("..on STEP (no step held): the tempo", d1 > 0 && cur_page()->graph == GR_ROLL);
+    go_page(GR_SCENE); frame();
+    hl = scene_hl();
+    d1 = oct_k1(2);
+    btn_up(B_OCTUP); frame();
+    ok = d1 > 0 && scene_hl() == hl;
+    turn(EN_K1, 1);
+    bad += check("..on GLOBAL: the tempo, the highlight stays; KNOB 1 alone still moves it", ok && scene_hl() != hl);
+    /* precedence */
+    go_home(); frame();
+    btn_down(B_FX); frame();
+    d1 = oct_k1(3);
+    btn_up(B_OCTUP); frame(); btn_up(B_FX); frame();
+    bad += check("..FX held: KNOB 1 is the layer's (FILTER), not the tempo", d1 == 0);
+    go_title("EDIT"); frame();
+    btn_down(B_LFO); frame();
+    d1 = oct_k1(3);
+    ok = d1 == 0 && mom_down();                         /* (OCT+ is KEEP there: MOMENTARY's own test has it) */
+    btn_up(B_OCTUP); frame(); btn_up(B_LFO); frame();
+    bad += check("..LFO held (MOMENTARY): KNOB 1 is MOMENTARY's (OCT+ KEEP), not the tempo", ok);
+    go_page(GR_ROLL); frame();
+    song.seq_mode = 1;
+    ui.entry_open = 1;
+    ui.cursor = 0;
+    key_down(white(0));
+    ok = lock_held() != 0u;
+    d1 = oct_k1(3);
+    ok = ok && d1 == 0;
+    btn_up(B_OCTUP); frame();
+    fm1_in.notes = 0; frame();
+    bad += check("..a step held on STEP: KNOB 1 is its lock, not the tempo", ok);
+    return bad;
+}
+
 /* the plan 2026-12-03 Phase 1: every factory name fits HOME's large type (ui_rack.c: AF_DL in 158 px, else the 1U size)
  * and is at most 10 characters (tools/four_presets.py NAME_MAX, the authoring rule); NAME caps a USER preset at 10 and a
  * project at 12. The width is the real gate: ten wide capitals could still miss 158 px */
@@ -8591,6 +8688,7 @@ int main(void)
     bad += test_no_flash();
     bad += test_acid_flags();
     bad += test_name_fit();
+    bad += test_oct_tempo();
 
     printf(bad ? "ui: %d FAILED\n" : "ui: all passed\n", bad);
     return bad ? 1 : 0;

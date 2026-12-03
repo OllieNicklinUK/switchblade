@@ -72,7 +72,8 @@ cd build/v2.0-site && py -3 -m http.server 8000      # then http://localhost:800
     cancels; GLO + KNOB 1 at once); K2 FILTER, K3 THROW, K4 AMOUNT (GLO + K4 with GATE on: its 16 patterns);
     PRESETS is MORPH toward the highlight; ALGORITHM the highlighted slot's loops (x1..x16, for scene song);
   - GLO + SAVE saves into the highlight (empty at once, full with SAVE held 1 s); a GLO tap turns every effect and macro
-    off; GLO + SELECT the tempo; GLO + PLAY scene song (each scene its loops, then the next filled slot; STOP ends it).
+    off; GLO + SELECT the tempo (OCT+ + KNOB 1 too, on every screen); GLO + PLAY scene song (each scene its loops,
+    then the next filled slot; STOP ends it).
 - **The screen** (`ui_global.c`, G.4, rack style): the 4x4 slots (each scene's machines as coloured squares; the
   highlight a chrome frame, now lit, queued blinking amber with its progress bar, SAVE HERE on an empty highlight, the
   loops X2.. in the corner, saved-while-playing dotted), a status line (SCENE / SONG nn l/n, GLIDE, a knob turned or
@@ -100,6 +101,15 @@ cd build/v2.0-site && py -3 -m http.server 8000      # then http://localhost:800
   ~7.7 % estimated) and listening sign-off of G.5 / G.6. Ask before flashing.
 
 ## Recent patches (newest first; details in `docs/V2_BASELINE.md`)
+
+- **Plan 2026-12-03** (`D:\Switchblade\2026-12-03-switchblade-names-tempo-glitch-bars.md`), the user's answers: Phase 1 renames
+  by Claude, GLO + SELECT kept, GLITCH a pattern repeating per bar, BARS per scene.
+  - **Phase 1 done** (1d9604d): every factory name at most 10 characters **and** 158 px in AF_DL (`ui_test
+    test_name_fit` is the gate; `four_presets.py NAME_MAX`); USER names cap at 10. Golden keys follow the names.
+  - **Phase 2 done**: OCT+ held + KNOB 1 is the tempo on every screen (`ui_input.c oct_tempo`, precedence in its
+    comment). Device build `2.1-test1` (the plan's "v0.4-test1": v0.4 names were taken in November and 2.0 shipped).
+  - Next: Phase 3 GLITCH (the cause: its own 1/16 counter, rounded and re-measured under external clock, and moves that
+    replay the step before, reversed or its tail), Phase 4 BARS, Phase 5 the SEQ mockup.
 
 - **Juno chorus fade fix** (`dsp_chorus.c`, JUNO and JP-Z): the fade bounced every 8 samples, giving faint high tones at
   odd multiples of FS/16 around the note. 66 goldens were re-recorded (b917c32).
