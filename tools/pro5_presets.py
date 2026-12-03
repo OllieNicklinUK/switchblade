@@ -27,16 +27,16 @@ PICK = [   # (gbp, Sequential's name, ours, category): the plan's 3.4; 11 swappe
     (123, "Clavicle", "CLAVICLE", "KEYS"), (213, "Reed EP", "REED EP", "KEYS"),
     (236, "Vintage Wurly", "WURLY", "KEYS"), (533, "ELECTRIC PIANO I", "E.PIANO I", "KEYS"),
     (234, "Harpsi-Vibe", "HARPSIVIBE", "KEYS"), (122, "PDG Organ", "PDG ORGAN", "KEYS"),
-    (311, "Pulse Pluck", "PULSEPLUCK", "KEYS"), (425, "Pretty Pluck", "PRETTY PLK", "KEYS"),
-    (441, "Leslied", "LESLIED", "KEYS"), (513, "MUTED CLAVINET", "MUTED CLAV", "KEYS"),
+    (311, "Pulse Pluck", "PULSE PLK", "KEYS"), (425, "Pretty Pluck", "PRETTY PLK", "KEYS"),
+    (441, "Leslied", "LESLIED", "KEYS"), (513, "MUTED CLAVINET", "MUTE CLAV", "KEYS"),
     (116, "Stabby Brass", "STAB BRASS", "BRASS"), (423, "Iconic Brass", "ICON BRASS", "BRASS"),
     (336, "Soft Brass", "SOFT BRASS", "BRASS"), (117, "No Whining", "NO WHINING", "LEAD"),
-    (223, "Hum-Along Solo", "HUM ALONG", "LEAD"), (253, "Morse Code Lead", "MORSE LEAD", "LEAD"),
+    (223, "Hum-Along Solo", "HUM ALONG", "LEAD"), (253, "Morse Code Lead", "MORSE LD", "LEAD"),
     (328, "Skreamer Solo", "SKREAMER", "LEAD"), (335, "Velo Res Lead 2", "VELO RES", "LEAD"),
-    (231, "Aggro Synth", "AGGRO", "LEAD"), (131, "Synchrotrill", "SYNCHROTRL", "LEAD"),
+    (231, "Aggro Synth", "AGGRO", "LEAD"), (131, "Synchrotrill", "SYNCHROTR", "LEAD"),
     (532, "SYNC II", "SYNC II", "LEAD"), (521, "UNISON GLIDE W RES", "UNI GLIDE", "LEAD"),
     (443, "Naive Melody", "NAIVE MEL", "LEAD"), (357, "FM Clarinet", "CLARINET", "LEAD"),
-    (127, "Reedy String Pad", "REEDY PAD", "STRINGS"), (242, "80s Horror Strings", "80S HORROR", "STRINGS"),
+    (127, "Reedy String Pad", "REEDY PAD", "STRINGS"), (242, "80s Horror Strings", "80 HORROR", "STRINGS"),
     (345, "Soft Swell", "SOFT SWELL", "STRINGS"), (421, "Old String Machine", "OLD STRING", "STRINGS"),
     (512, "LOW STRINGS", "LOW STRING", "STRINGS"), (534, "HIGH STRINGS", "HI STRINGS", "STRINGS"),
     (226, "Midnight PWM", "MIDNIGHT", "ATMOS"), (235, "Instability Pad", "INSTABLE", "ATMOS"),
@@ -47,7 +47,7 @@ PICK = [   # (gbp, Sequential's name, ours, category): the plan's 3.4; 11 swappe
     (316, "Uptight Bass", "UPTIGHT", "BASS"), (333, "Impact Bass", "IMPACT", "BASS"),
     (347, "Lagoon Bass", "LAGOON", "BASS"), (427, "Feature My Bass", "FEATURE", "BASS"),
     (447, "Tight Bass (556?)", "TIGHT BASS", "BASS"), (433, "Bassment", "BASSMENT", "BASS"),
-    (244, "House Mover", "HOUSE MOVR", "BASS"), (251, "J3 808", "J3 808", "BASS"),
+    (244, "House Mover", "HSE MOVER", "BASS"), (251, "J3 808", "J3 808", "BASS"),
 ]
 FX = dict(KEYS=(0, 0, 0, 20), BRASS=(0, 0, 0, 20), LEAD=(0, 0, 16, 16), STRINGS=(0, 0, 0, 40), ATMOS=(0, 0, 0, 48),
           BASS=(0, 0, 0, 0))   # DIST CHORUS DELAY REVERB: dry as the Prophet, a little space on the pads
@@ -58,12 +58,12 @@ KEEP = list(range(55)) + [86, 87]
 TRIM = {   # measured 2026-11-30 (median 41.1 dB at LEVEL 30): the unison stacks sat 13..18 dB over it, into the limiter;
           # then the preset audit (tools/gen_preset_levels.py, LEVEL 100): LESLIED MUTED CLAV PWM PAD SYNC II TUMESCENT HI STRINGS raised
     "PROPHET 5": -1, "FOREVER": -1, "CLAVICLE": -3, "REED EP": 5, "WURLY": 10, "E.PIANO I": 2, "HARPSIVIBE": 2,
-    "PDG ORGAN": 3, "PULSEPLUCK": 2, "PRETTY PLK": 1, "LESLIED": 41, "MUTED CLAV": 31, "STAB BRASS": 11, "ICON BRASS": 3,
-    "SOFT BRASS": 5, "NO WHINING": -26, "HUM ALONG": -27, "MORSE LEAD": -25, "SKREAMER": -27, "VELO RES": -9, "AGGRO": 2,
-    "SYNCHROTRL": 0, "SYNC II": 22, "UNI GLIDE": 7, "NAIVE MEL": -2, "CLARINET": 0, "REEDY PAD": 2, "80S HORROR": 0,
+    "PDG ORGAN": 3, "PULSE PLK": 2, "PRETTY PLK": 1, "LESLIED": 41, "MUTE CLAV": 31, "STAB BRASS": 11, "ICON BRASS": 3,
+    "SOFT BRASS": 5, "NO WHINING": -26, "HUM ALONG": -27, "MORSE LD": -25, "SKREAMER": -27, "VELO RES": -9, "AGGRO": 2,
+    "SYNCHROTR": 0, "SYNC II": 22, "UNI GLIDE": 7, "NAIVE MEL": -2, "CLARINET": 0, "REEDY PAD": 2, "80 HORROR": 0,
     "SOFT SWELL": 4, "OLD STRING": -5, "LOW STRING": 8, "HI STRINGS": 20, "MIDNIGHT": 0, "INSTABLE": -1, "TANGERINE": -2,
     "SYNC SWELL": -2, "CHORAL": 10, "PWM PAD": 30, "ORGONON": -4, "BASS FACE": -6, "TUMESCENT": 20, "FAT POLY": -4,
-    "UPTIGHT": -4, "IMPACT": -25, "LAGOON": -10, "FEATURE": -27, "TIGHT BASS": -37, "BASSMENT": -9, "HOUSE MOVR": -22,
+    "UPTIGHT": -4, "IMPACT": -25, "LAGOON": -10, "FEATURE": -27, "TIGHT BASS": -37, "BASSMENT": -9, "HSE MOVER": -22,
     "J3 808": -29,
 }
 

@@ -41,11 +41,11 @@ END = "# --- end of the KR-106 presets ---"
 
 # (KR-106 index, category, FM-1 name, pattern): 10 keys, 8 leads
 PICK = [
-    (142, "KEYS", "E PIANO I", 6), (143, "KEYS", "E PIANO II", 6), (8, "KEYS", "PIANO 60", 3), (76, "KEYS", "CHIME PIANO", 3),
-    (72, "KEYS", "CLAV I", 6), (169, "KEYS", "CLAV 106", 6), (10, "KEYS", "CELESTA", 3), (94, "KEYS", "FLAMENCO GTR", 3),
-    (201, "KEYS", "NYLON GUITAR", 3), (203, "KEYS", "BRIGHT PLUCK", 3),
-    (108, "LEAD", "HAMMER LEAD", 4), (109, "LEAD", "DUKE LEAD", 4), (110, "LEAD", "NEG LEAD", 4), (111, "LEAD", "BLIP LEAD", 4),
-    (160, "LEAD", "LEAD I", 4), (162, "LEAD", "LEAD III", 4), (90, "LEAD", "SOLO TRUMPET", 4), (249, "LEAD", "PICCOLO TRMP", 4),
+    (142, "KEYS", "E PIANO I", 6), (143, "KEYS", "E PIANO II", 6), (8, "KEYS", "PIANO 60", 3), (76, "KEYS", "CHIME PNO", 3),
+    (72, "KEYS", "CLAV I", 6), (169, "KEYS", "CLAV 106", 6), (10, "KEYS", "CELESTA", 3), (94, "KEYS", "FLAMENCO", 3),
+    (201, "KEYS", "NYLON GTR", 3), (203, "KEYS", "BRITE PLCK", 3),
+    (108, "LEAD", "HAMMER LD", 4), (109, "LEAD", "DUKE LEAD", 4), (110, "LEAD", "NEG LEAD", 4), (111, "LEAD", "BLIP LEAD", 4),
+    (160, "LEAD", "LEAD I", 4), (162, "LEAD", "LEAD III", 4), (90, "LEAD", "SOLO TRPT", 4), (249, "LEAD", "PICCOLO TP", 4),
 ]
 FX = dict(KEYS=(0, 10, 20, 30), LEAD=(0, 10, 35, 25))
 STEPS_PER_OCT = 127 / math.log2(16000 / 30)          # CUTOFF_HZ: ~14 steps an octave
@@ -143,6 +143,8 @@ def main():
     raw, vals = load(kr)
     out, rep = [], []
     for k, cat, name, pat in PICK:
+        if len(name) > 10:                       # (HOME's large type: the plan 2026-12-03 Phase 1; four_presets.py checks too)
+            raise SystemExit(f"drift_kr106_presets: {name!r} is over 10 characters: give PICK a shorter FM-1 name")
         n, x = raw[k]
         p, lost, notes = convert(k, x, vals[k], cat, name)
         p["pat"] = pat

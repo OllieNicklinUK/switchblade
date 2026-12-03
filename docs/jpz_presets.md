@@ -8,24 +8,24 @@ what the conversion approximates (notes) and what it could not carry (lost).
 | # | JP-Z | Source patch | Category | Notes | Lost |
 |---|---|---|---|---|---|
 | 1 | CLASSIC | LD ClassicTrance (Alan 34) | LEAD | SUPER CHORUS as WID | LFO2, the mod lever's (JP-Z: one LFO, LFO1 kept); velocity / CONTROL (morph) routings |
-| 2 | SAW LEGND1 | LD SawOfLegand 1 (Alan 73) | LEAD | LFO2 on the mod wheel; SUPER CHORUS as WID | velocity / CONTROL (morph) routings |
-| 3 | SAW LEGND6 | LD SawOfLegand 6 (Alan 78) | LEAD | LFO2 on the mod wheel; SUPER CHORUS as WID | velocity / CONTROL (morph) routings |
-| 4 | SAW LEGND8 | LD SawOfLegand 8 (Alan 80) | LEAD | SUPER CHORUS as WID | LFO1 pitch on OSC2 alone (here both); LFO2, the mod lever's (JP-Z: one LFO, LFO1 kept); velocity / CONTROL (morph) routings |
-| 5 | TRANCY ARP | LD Trancy Arp (Alan 90) | LEAD | SUPER CHORUS as WID | cross modulation 7; pitch envelope on X-MOD; LFO1 on X-MOD; LFO2, the mod lever's (JP-Z: one LFO, LFO1 kept); velocity / CONTROL (morph) routings |
+| 2 | LEGEND 1 | LD SawOfLegand 1 (Alan 73) | LEAD | LFO2 on the mod wheel; SUPER CHORUS as WID | velocity / CONTROL (morph) routings |
+| 3 | LEGEND 6 | LD SawOfLegand 6 (Alan 78) | LEAD | LFO2 on the mod wheel; SUPER CHORUS as WID | velocity / CONTROL (morph) routings |
+| 4 | LEGEND 8 | LD SawOfLegand 8 (Alan 80) | LEAD | SUPER CHORUS as WID | LFO1 pitch on OSC2 alone (here both); LFO2, the mod lever's (JP-Z: one LFO, LFO1 kept); velocity / CONTROL (morph) routings |
+| 5 | TRNCY ARP | LD Trancy Arp (Alan 90) | LEAD | SUPER CHORUS as WID | cross modulation 7; pitch envelope on X-MOD; LFO1 on X-MOD; LFO2, the mod lever's (JP-Z: one LFO, LFO1 kept); velocity / CONTROL (morph) routings |
 | 6 | TRANCE 99 | LD 1999 Trance (Alan 24) | LEAD | SUPER CHORUS as WID | LFO2, the mod lever's (JP-Z: one LFO, LFO1 kept); velocity / CONTROL (morph) routings |
-| 7 | 70S SPRSAW | LD 70s Supersaw (Alan 25) | LEAD | SUPER CHORUS as WID | LFO2, the mod lever's (JP-Z: one LFO, LFO1 kept); velocity / CONTROL (morph) routings |
+| 7 | 70S SSAW | LD 70s Supersaw (Alan 25) | LEAD | SUPER CHORUS as WID | LFO2, the mod lever's (JP-Z: one LFO, LFO1 kept); velocity / CONTROL (morph) routings |
 | 8 | BPF SAW | LD BPF Saw (Alan 31) | LEAD | SUPER CHORUS as WID | LFO2, the mod lever's (JP-Z: one LFO, LFO1 kept) |
-| 9 | DOUBLETREE | LD Double Tree (Alan 37) | LEAD | SUPER CHORUS as WID | LFO2, the mod lever's (JP-Z: one LFO, LFO1 kept); velocity / CONTROL (morph) routings |
+| 9 | DOUBLTREE | LD Double Tree (Alan 37) | LEAD | SUPER CHORUS as WID | LFO2, the mod lever's (JP-Z: one LFO, LFO1 kept); velocity / CONTROL (morph) routings |
 | 10 | FUNNY FACE | LD Funny Face (Alan 43) | LEAD | SUPER CHORUS as WID | LFO2, the mod lever's (JP-Z: one LFO, LFO1 kept) |
 | 11 | GAS BRASS | LD Gas Brass (Alan 44) | LEAD | pitch env +22; SUPER CHORUS as WID | LFO2, the mod lever's (JP-Z: one LFO, LFO1 kept); velocity / CONTROL (morph) routings |
 | 12 | JP8 BRASS | LD JP8 Brass (Alan 52) | LEAD | pitch env +22 (OSC2); LFO2 on the mod wheel; SUPER CHORUS as WID | velocity / CONTROL (morph) routings |
 | 13 | JUST 2 OSC | LD Just 2 OSCs (Alan 54) | LEAD | SUPER CHORUS as WID | LFO2, the mod lever's (JP-Z: one LFO, LFO1 kept); velocity / CONTROL (morph) routings |
 | 14 | NO SPR REQ | LD NoSprRequired (Alan 60) | LEAD | LFO2 on the mod wheel; SUPER CHORUS as WID | velocity / CONTROL (morph) routings |
 | 15 | PHRYGIAN | LD Phrygian (Alan 62) | LEAD | SUPER CHORUS as WID | LFO2, the mod lever's (JP-Z: one LFO, LFO1 kept); velocity / CONTROL (morph) routings |
-| 16 | PUNCHY 7TH | LD Punchy 7th (Alan 67) | LEAD | flanger / phaser as the CHORUS send | LFO2, the mod lever's (JP-Z: one LFO, LFO1 kept); velocity / CONTROL (morph) routings |
+| 16 | PUNCH 7TH | LD Punchy 7th (Alan 67) | LEAD | flanger / phaser as the CHORUS send | LFO2, the mod lever's (JP-Z: one LFO, LFO1 kept); velocity / CONTROL (morph) routings |
 | 17 | RESY BETSY | LD Resy Betsy (Alan 72) | LEAD | SUPER CHORUS as WID | LFO2, the mod lever's (JP-Z: one LFO, LFO1 kept); velocity / CONTROL (morph) routings |
-| 18 | WHATS THAT | LD What's That ? (Alan 94) | LEAD | pitch env +11 (OSC2); LFO2 on the mod wheel; SUPER CHORUS as WID | velocity / CONTROL (morph) routings |
-| 19 | STR MACHIN | String Machine (Roland S073) | ATMOS | - | LFO2, the mod lever's (JP-Z: one LFO, LFO1 kept) |
+| 18 | WHATS THT | LD What's That ? (Alan 94) | LEAD | pitch env +11 (OSC2); LFO2 on the mod wheel; SUPER CHORUS as WID | velocity / CONTROL (morph) routings |
+| 19 | STR MACHN | String Machine (Roland S073) | ATMOS | - | LFO2, the mod lever's (JP-Z: one LFO, LFO1 kept) |
 | 20 | TRON VLNS | Tron Vlns (Roland S074) | ATMOS | - | LFO1 pitch on OSC2 alone (here both); LFO2, the mod lever's (JP-Z: one LFO, LFO1 kept) |
 | 21 | LUX SYMPH | Luxury Symph (Roland S075) | ATMOS | pitch env -6 (OSC2); SUPER CHORUS as WID | LFO1 pitch on OSC2 alone (here both); LFO2, the mod lever's (JP-Z: one LFO, LFO1 kept) |
 | 22 | DEBUSSY | Debussy (Roland S076) | ATMOS | pitch env -6 (OSC2) | LFO1 pitch on OSC2 alone (here both); LFO2, the mod lever's (JP-Z: one LFO, LFO1 kept) |
@@ -40,7 +40,7 @@ what the conversion approximates (notes) and what it could not carry (lost).
 | 31 | WHISP | PD Whisp (Alan 119) | ATMOS | LFO2 on the mod wheel; SUPER CHORUS as WID | - |
 | 32 | SEP WAYS | Separate ways (Roland S028) | KEYS | LFO2 on the mod wheel; SUPER CHORUS as WID | cross modulation 74; negative KEY FOLLOW -7 |
 | 33 | FOR RPS | For RPS (Roland S029) | KEYS | pitch env -2; LFO2 on the mod wheel; SUPER CHORUS as WID | - |
-| 34 | BREAD+BUTR | Bread'n Butter (Roland S030) | KEYS | pitch env -3; SUPER CHORUS as WID | LFO2, the mod lever's (JP-Z: one LFO, LFO1 kept) |
+| 34 | BREAD+BTR | Bread'n Butter (Roland S030) | KEYS | pitch env -3; SUPER CHORUS as WID | LFO2, the mod lever's (JP-Z: one LFO, LFO1 kept) |
 | 35 | SILK 5THS | Silk 5ths (Roland S031) | KEYS | SUPER CHORUS as WID | LFO2, the mod lever's (JP-Z: one LFO, LFO1 kept) |
 | 36 | CHARIOTS | Chariots U (Roland P01U) | KEYS | LFO2 on the mod wheel; SUPER CHORUS as WID | - |
 | 37 | 1979 | 1979 U (Roland P12U) | KEYS | LFO2 on the mod wheel; SUPER CHORUS as WID | - |
@@ -53,7 +53,7 @@ what the conversion approximates (notes) and what it could not carry (lost).
 | 44 | JUNO BASS | Juno Bass Vel (Roland S008) | BASS | pitch env -4; LFO2 on the mod wheel; SUPER CHORUS as WID | - |
 | 45 | JUICE BASS | Juice Bass (Roland S010) | BASS | LFO2 on the mod wheel; SUPER CHORUS as WID | - |
 | 46 | DREAMS | Dreams Are Made (Roland S011) | BASS | LFO2 on the mod wheel; flanger / phaser as the CHORUS send | negative KEY FOLLOW -40 |
-| 47 | MOOGTASTIC | BA Moogtastic (Alan 12) | BASS | SUPER CHORUS as WID | LFO2, the mod lever's (JP-Z: one LFO, LFO1 kept); velocity / CONTROL (morph) routings |
+| 47 | MOOGTASTC | BA Moogtastic (Alan 12) | BASS | SUPER CHORUS as WID | LFO2, the mod lever's (JP-Z: one LFO, LFO1 kept); velocity / CONTROL (morph) routings |
 | 48 | SUB PUNCH | BA Sub Puncher (Alan 19) | BASS | LFO2 on the mod wheel; flanger / phaser as the CHORUS send | negative KEY FOLLOW -7; velocity / CONTROL (morph) routings |
 | 49 | TYAS BASS | BA Tyas Bass (Alan 22) | BASS | LFO2 on the mod wheel; SUPER CHORUS as WID | velocity / CONTROL (morph) routings |
 | 50 | PORTA SAW | LD Porta SprSaw (Alan 63) | BASS | SUPER CHORUS as WID | LFO2, the mod lever's (JP-Z: one LFO, LFO1 kept) |

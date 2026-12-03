@@ -947,7 +947,7 @@ static void setup(int s)
     case S_MENU_TUNE: ui.menu = 1; ui.menu_sel = MI_TUNE; song.g[G_TUNE] = -12; break;
     /* 1.3: HOME > TRACKS playing (T2 selected), stopped (T1 selected, its cursor's page), K2 just turned; the MENU's DISPLAY
      * tab with HOME TRACKS selected (8 rows) */
-    /* VOID FOUR's HOME (ui_big.c): T1 OB-Z ROYAL HORNS at -6 dB; T3 ACID (its pattern), PRESET just turned (hot);
+    /* VOID FOUR's HOME (ui_big.c): T1 OB-Z ROYAL HRN at -6 dB; T3 ACID (its pattern), PRESET just turned (hot);
      * playing with four patterns, the meters, T3 muted, VOLUME just turned, a MIDI note into T4; a user preset with a
      * long name (M, ellipsised) and LEVEL OFF; the external clock (TEMPO DIM, EXT); stopped, T1's second page */
     case S_HOME_BIG: song.sel = 0; apply_preset_to(TSEL, 9); TSEL->p[P_LEVEL] = 90; go_home(); break;
@@ -1027,7 +1027,7 @@ static void setup(int s)
         ui.menu = 3; ui.menu_sel = MI_INFO; song.cpu_q8 = 87u;   /* (34 %; USB: the host has none, OFF) */
         info.t = fm1_ms - INFO_CPU_MS;
         break;
-    /* VOID FOUR (ui_big.c): EDIT, the four big cards of each machine: OB-Z ROYAL HORNS, K1 just turned (hot); WAVE
+    /* VOID FOUR (ui_big.c): EDIT, the four big cards of each machine: OB-Z ROYAL HRN, K1 just turned (hot); WAVE
      * with ENV negative, playing; ACID (its pattern) at the ends (CUT top, ENV +100: the widest value, RES 100 %);
      * DRIFT's DRIVE at 0, RES 0, a track armed */
     case S_EDIT_BIG_OBX:

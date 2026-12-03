@@ -14,11 +14,11 @@ PRESETS = [
     dict(name="FAT LEAD", cat="LEAD", e=[0, 34, 100, 64, 76, 40, 0, 0], env=[3, 70, 105, 50], fenv=26, mono=0, fx=(12, 20, 45, 35), pat=4),
     # --- BRASS ---
     dict(name="BRASS", cat="BRASS", e=[0, 10, 64, 64, 45, 20, 0, 0], env=[35, 70, 90, 45], fenv=40, mono=0, fx=(0, 20, 20, 40), pat=6),
-    dict(name="ROYAL HORNS", cat="BRASS", e=[0, 12, 64, 64, 78, 34, 0, 0], env=[18, 70, 96, 50], fenv=28, mono=0, fx=(0, 24, 20, 40), pat=6),
+    dict(name="ROYAL HRN", cat="BRASS", e=[0, 12, 64, 64, 78, 34, 0, 0], env=[18, 70, 96, 50], fenv=28, mono=0, fx=(0, 24, 20, 40), pat=6),
     dict(name="WIND", cat="BRASS", e=[0, 0, 0, 64, 30, 90, 0, 0], env=[60, 90, 60, 80], fenv=50, mono=0, fx=(0, 30, 30, 70), pat=5),
-    dict(name="SOLO TRUMPET", cat="BRASS", e=[0, 6, 40, 64, 70, 25, 0, 0], env=[10, 60, 100, 35], fenv=45, mono=1, fx=(0, 8, 25, 30), pat=4),
-    dict(name="MELLOW BONE", cat="BRASS", e=[0, 8, 64, 64, 36, 12, 0, 0], env=[30, 70, 95, 40], fenv=30, mono=0, fx=(0, 16, 20, 40), pat=6),
-    dict(name="SYNTH BRASS", cat="BRASS", e=[0, 18, 90, 64, 60, 15, 0, 0], env=[14, 75, 100, 45], fenv=34, mono=0, fx=(0, 30, 15, 35), pat=6),
+    dict(name="SOLO TRPT", cat="BRASS", e=[0, 6, 40, 64, 70, 25, 0, 0], env=[10, 60, 100, 35], fenv=45, mono=1, fx=(0, 8, 25, 30), pat=4),
+    dict(name="MELLO TBN", cat="BRASS", e=[0, 8, 64, 64, 36, 12, 0, 0], env=[30, 70, 95, 40], fenv=30, mono=0, fx=(0, 16, 20, 40), pat=6),
+    dict(name="SYN BRASS", cat="BRASS", e=[0, 18, 90, 64, 60, 15, 0, 0], env=[14, 75, 100, 45], fenv=34, mono=0, fx=(0, 30, 15, 35), pat=6),
     dict(name="FANFARE", cat="BRASS", e=[4, 14, 80, 64, 66, 20, 0, 0], env=[8, 65, 100, 45], fenv=50, mono=0, fx=(0, 20, 20, 50), pat=6),
     dict(name="JUMP STAB", cat="BRASS", e=[0, 8, 64, 64, 85, 15, 0, 0], env=[0, 50, 40, 30], fenv=55, mono=0, fx=(5, 10, 30, 30), pat=6),
     # --- STRINGS ---

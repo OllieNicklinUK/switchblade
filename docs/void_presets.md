@@ -7,56 +7,56 @@ oversampling), V2's pitch envelope, sub oscillator and noise. Per preset: what t
 
 | # | WAVE | V2 preset | Category | Notes | Lost |
 |---|---|---|---|---|---|
-| 1 | SUPRSAW WARM | Supersaw Warm (PAD) | ATMOS | OSC2 a copy 6 cents off: unison; dry in the plugin: WAVE's category sends | unison 4 / detune (poly: WAVE's SPREAD pans the voices, it does not detune them) |
-| 2 | SUPRSAW RAVE | Supersaw Rave (PAD) | ATMOS | OSC2 a copy 6 cents off: unison; dry in the plugin: WAVE's category sends | unison 4 / detune (poly: WAVE's SPREAD pans the voices, it does not detune them) |
-| 3 | SUPRSAW SMTH | Supersaw Smooth (PAD) | ATMOS | OSC2 a copy 6 cents off: unison; dry in the plugin: WAVE's category sends | unison 4 / detune (poly: WAVE's SPREAD pans the voices, it does not detune them) |
-| 4 | SUPRSAW BRTH | Supersaw Breath (PAD) | ATMOS | OSC2 a copy 6 cents off: unison; dry in the plugin: WAVE's category sends | unison 6 / detune (poly: WAVE's SPREAD pans the voices, it does not detune them) |
-| 5 | SUPRSAW DARK | Supersaw Dark (PAD) | ATMOS | OSC2 a copy 6 cents off: unison; dry in the plugin: WAVE's category sends | unison 6 / detune (poly: WAVE's SPREAD pans the voices, it does not detune them) |
-| 6 | FORMNT CHOIR | Formant Choir (PAD) | ATMOS | FORMANT as VOWEL; dry in the plugin: WAVE's category sends | unison 4 / detune (poly: WAVE's SPREAD pans the voices, it does not detune them) |
-| 7 | FORMNT DIST | Formant Distant (PAD) | ATMOS | FORMANT as VOWEL; dry in the plugin: WAVE's category sends | unison 3 / detune (poly: WAVE's SPREAD pans the voices, it does not detune them) |
-| 8 | FORMNT DRONE | Formant Drone (PAD) | ATMOS | FORMANT as VOWEL; dry in the plugin: WAVE's category sends | unison 4 / detune (poly: WAVE's SPREAD pans the voices, it does not detune them) |
-| 9 | FORMNT SPACE | Formant Space (PAD) | ATMOS | FORMANT as VOWEL; dry in the plugin: WAVE's category sends | unison 4 / detune (poly: WAVE's SPREAD pans the voices, it does not detune them) |
-| 10 | FORMNT VOWEL | Formant Vowel (PAD) | ATMOS | FORMANT as VOWEL; dry in the plugin: WAVE's category sends | unison 3 / detune (poly: WAVE's SPREAD pans the voices, it does not detune them) |
-| 11 | ACID RUBBER | Acid Rubber (LEAD) | LEAD | dry in the plugin: WAVE's category sends | - |
-| 12 | ACID SCREECH | Acid Screech (LEAD) | LEAD | VEL -> ENV1 depth as FLT ENV's velocity; dry in the plugin: WAVE's category sends | OSC1 +12 semitones (TRANS is the track's) |
+| 1 | SSAW WRM | Supersaw Warm (PAD) | ATMOS | OSC2 a copy 6 cents off: unison; dry in the plugin: WAVE's category sends | unison 4 / detune (poly: WAVE's SPREAD pans the voices, it does not detune them) |
+| 2 | SSAW RAVE | Supersaw Rave (PAD) | ATMOS | OSC2 a copy 6 cents off: unison; dry in the plugin: WAVE's category sends | unison 4 / detune (poly: WAVE's SPREAD pans the voices, it does not detune them) |
+| 3 | SSAW SMTH | Supersaw Smooth (PAD) | ATMOS | OSC2 a copy 6 cents off: unison; dry in the plugin: WAVE's category sends | unison 4 / detune (poly: WAVE's SPREAD pans the voices, it does not detune them) |
+| 4 | SSAW BRTH | Supersaw Breath (PAD) | ATMOS | OSC2 a copy 6 cents off: unison; dry in the plugin: WAVE's category sends | unison 6 / detune (poly: WAVE's SPREAD pans the voices, it does not detune them) |
+| 5 | SSAW DARK | Supersaw Dark (PAD) | ATMOS | OSC2 a copy 6 cents off: unison; dry in the plugin: WAVE's category sends | unison 6 / detune (poly: WAVE's SPREAD pans the voices, it does not detune them) |
+| 6 | FMT CHOIR | Formant Choir (PAD) | ATMOS | FORMANT as VOWEL; dry in the plugin: WAVE's category sends | unison 4 / detune (poly: WAVE's SPREAD pans the voices, it does not detune them) |
+| 7 | FMT DIST | Formant Distant (PAD) | ATMOS | FORMANT as VOWEL; dry in the plugin: WAVE's category sends | unison 3 / detune (poly: WAVE's SPREAD pans the voices, it does not detune them) |
+| 8 | FMT DRONE | Formant Drone (PAD) | ATMOS | FORMANT as VOWEL; dry in the plugin: WAVE's category sends | unison 4 / detune (poly: WAVE's SPREAD pans the voices, it does not detune them) |
+| 9 | FMT SPACE | Formant Space (PAD) | ATMOS | FORMANT as VOWEL; dry in the plugin: WAVE's category sends | unison 4 / detune (poly: WAVE's SPREAD pans the voices, it does not detune them) |
+| 10 | FMT VOWEL | Formant Vowel (PAD) | ATMOS | FORMANT as VOWEL; dry in the plugin: WAVE's category sends | unison 3 / detune (poly: WAVE's SPREAD pans the voices, it does not detune them) |
+| 11 | ACID RUBR | Acid Rubber (LEAD) | LEAD | dry in the plugin: WAVE's category sends | - |
+| 12 | SCREECH | Acid Screech (LEAD) | LEAD | VEL -> ENV1 depth as FLT ENV's velocity; dry in the plugin: WAVE's category sends | OSC1 +12 semitones (TRANS is the track's) |
 | 13 | MONO LEAD | Mono Lead (LEAD) | LEAD | macro / CC slot 1 (0 in the plugin); macro / CC slot 2 (0 in the plugin); dry in the plugin: WAVE's category sends | - |
 | 14 | GOOD VIBES | Good Vibes (LEAD) | LEAD | dry in the plugin: WAVE's category sends | unison 3 / detune (poly: WAVE's SPREAD pans the voices, it does not detune them); LFO2 (WAVE has one LFO: LFO1's routings kept) |
-| 15 | HOLLOW SWELL | Hollow Swell (LEAD) | LEAD | dry in the plugin: WAVE's category sends | - |
-| 16 | JUNO CHASER | Juno Chaser (LEAD) | LEAD | dry in the plugin: WAVE's category sends | - |
-| 17 | SOOTHNG SINE | Soothing Sine (LEAD) | LEAD | dry in the plugin: WAVE's category sends | - |
-| 18 | THERAMIN AIR | Theramin Air (LEAD) | LEAD | dry in the plugin: WAVE's category sends | - |
-| 19 | THERAMIN THK | Theramin Thick (LEAD) | LEAD | dry in the plugin: WAVE's category sends | - |
-| 20 | UNDERWTR GLW | Underwater Glow (LEAD) | LEAD | dry in the plugin: WAVE's category sends | - |
+| 15 | HOLLO SWL | Hollow Swell (LEAD) | LEAD | dry in the plugin: WAVE's category sends | - |
+| 16 | JUNO CHASE | Juno Chaser (LEAD) | LEAD | dry in the plugin: WAVE's category sends | - |
+| 17 | SOOTH SINE | Soothing Sine (LEAD) | LEAD | dry in the plugin: WAVE's category sends | - |
+| 18 | THRMN AIR | Theramin Air (LEAD) | LEAD | dry in the plugin: WAVE's category sends | - |
+| 19 | THRMN THK | Theramin Thick (LEAD) | LEAD | dry in the plugin: WAVE's category sends | - |
+| 20 | UNDERWTR | Underwater Glow (LEAD) | LEAD | dry in the plugin: WAVE's category sends | - |
 | 21 | UZI NERVES | Uzi Nerves (LEAD) | LEAD | dry in the plugin: WAVE's category sends | - |
 | 22 | ZEN FLUTE | Zen Flute (LEAD) | LEAD | dry in the plugin: WAVE's category sends | - |
-| 23 | DEEP HSE KEY | Deep House Key (PLUCK) | KEYS | dry in the plugin: WAVE's category sends | - |
-| 24 | FULL ON SNAP | Full On Snap (PLUCK) | KEYS | dry in the plugin: WAVE's category sends | - |
-| 25 | GARAGE SKIP | Garage Skip (PLUCK) | KEYS | dry in the plugin: WAVE's category sends | - |
-| 26 | HOUSE SNAP | House Snap (PLUCK) | KEYS | dry in the plugin: WAVE's category sends | - |
+| 23 | DEEP HOUSE | Deep House Key (PLUCK) | KEYS | dry in the plugin: WAVE's category sends | - |
+| 24 | FULLON SNP | Full On Snap (PLUCK) | KEYS | dry in the plugin: WAVE's category sends | - |
+| 25 | UKG SKIP | Garage Skip (PLUCK) | KEYS | dry in the plugin: WAVE's category sends | - |
+| 26 | HOUSE SNP | House Snap (PLUCK) | KEYS | dry in the plugin: WAVE's category sends | - |
 | 27 | JACK PLUCK | Jack Pluck (PLUCK) | KEYS | dry in the plugin: WAVE's category sends | - |
-| 28 | LO FI PLUCK | Lo Fi Pluck (PLUCK) | KEYS | dry in the plugin: WAVE's category sends | - |
-| 29 | PROG PLUCK | Prog Pluck (PLUCK) | KEYS | dry in the plugin: WAVE's category sends | - |
+| 28 | LOFI PLUCK | Lo Fi Pluck (PLUCK) | KEYS | dry in the plugin: WAVE's category sends | - |
+| 29 | PROG PLCK | Prog Pluck (PLUCK) | KEYS | dry in the plugin: WAVE's category sends | - |
 | 30 | PSY DART | Psy Dart (PLUCK) | KEYS | dry in the plugin: WAVE's category sends | - |
-| 31 | PSY RUBBER | Psy Rubber (PLUCK) | KEYS | dry in the plugin: WAVE's category sends | - |
+| 31 | PSY RUBBR | Psy Rubber (PLUCK) | KEYS | dry in the plugin: WAVE's category sends | - |
 | 32 | TRANCE 138 | Trance 138 (PLUCK) | KEYS | dry in the plugin: WAVE's category sends | - |
 | 33 | ACID DEEP | Acid Deep (BASS) | BASS | VEL -> ENV1 depth as FLT ENV's velocity; dry in the plugin: WAVE's category sends | - |
 | 34 | ACID HOUSE | Acid House (BASS) | BASS | VEL -> ENV1 depth as FLT ENV's velocity; dry in the plugin: WAVE's category sends | - |
 | 35 | ACID SLO | Acid Slo (BASS) | BASS | VEL -> ENV1 depth as FLT ENV's velocity; dry in the plugin: WAVE's category sends | - |
 | 36 | ACID SPIKE | Acid Spike (BASS) | BASS | VEL -> ENV1 depth as FLT ENV's velocity; dry in the plugin: WAVE's category sends | - |
-| 37 | ACID SQUELCH | Acid Squelch (BASS) | BASS | VEL -> ENV1 depth as FLT ENV's velocity; dry in the plugin: WAVE's category sends | - |
+| 37 | ACID SQLCH | Acid Squelch (BASS) | BASS | VEL -> ENV1 depth as FLT ENV's velocity; dry in the plugin: WAVE's category sends | - |
 | 38 | SUB KICK | Sub Kick (BASS) | BASS | dry in the plugin: WAVE's category sends | - |
-| 39 | SUB NZ PUNCH | Sub Noise Punch (BASS) | BASS | dry in the plugin: WAVE's category sends | matrix slot 6: source 5 -> destination 35 |
+| 39 | SUB PUNCH | Sub Noise Punch (BASS) | BASS | dry in the plugin: WAVE's category sends | matrix slot 6: source 5 -> destination 35 |
 | 40 | SUB ROLL | Sub Roll (BASS) | BASS | dry in the plugin: WAVE's category sends | - |
-| 41 | PLUCK BASS | Pluck Bass (BASS) | BASS | macro / CC slot 1 (0 in the plugin); macro / CC slot 2 (0 in the plugin); dry in the plugin: WAVE's category sends | matrix slot 5: source 5 -> destination 30 |
-| 42 | HOOVER CLSC | Hoover Classic (BASS) | BASS | OSC2 a copy 5 cents off: unison; PENV -36 st stored, V2 plays +-24; poly in the plugin: MONO for UNISON; unison 4 -> UNISON; dry in the plugin: WAVE's category sends | unison detune +-80 cents (WAVE's at most +-40) |
-| 43 | HOOVER HARD | Hoover Hard (BASS) | BASS | OSC2 a copy 7 cents off: unison; PENV -48 st stored, V2 plays +-24; poly in the plugin: MONO for UNISON; unison 6 -> UNISON; dry in the plugin: WAVE's category sends | unison detune +-90 cents (WAVE's at most +-40) |
-| 44 | REESE DRKSD | Reese Darkside (BASS) | BASS | OSC2 a copy 11 cents off: unison; poly in the plugin: MONO for UNISON; unison 2 -> UNISON; dry in the plugin: WAVE's category sends | - |
+| 41 | PLUCK BS | Pluck Bass (BASS) | BASS | macro / CC slot 1 (0 in the plugin); macro / CC slot 2 (0 in the plugin); dry in the plugin: WAVE's category sends | matrix slot 5: source 5 -> destination 30 |
+| 42 | HOOVER OG | Hoover Classic (BASS) | BASS | OSC2 a copy 5 cents off: unison; PENV -36 st stored, V2 plays +-24; poly in the plugin: MONO for UNISON; unison 4 -> UNISON; dry in the plugin: WAVE's category sends | unison detune +-80 cents (WAVE's at most +-40) |
+| 43 | HOOVR HRD | Hoover Hard (BASS) | BASS | OSC2 a copy 7 cents off: unison; PENV -48 st stored, V2 plays +-24; poly in the plugin: MONO for UNISON; unison 6 -> UNISON; dry in the plugin: WAVE's category sends | unison detune +-90 cents (WAVE's at most +-40) |
+| 44 | DARK REESE | Reese Darkside (BASS) | BASS | OSC2 a copy 11 cents off: unison; poly in the plugin: MONO for UNISON; unison 2 -> UNISON; dry in the plugin: WAVE's category sends | - |
 | 45 | REESE DEEP | Reese Deep (BASS) | BASS | OSC2 a copy 15 cents off: unison; poly in the plugin: MONO for UNISON; unison 2 -> UNISON; dry in the plugin: WAVE's category sends | - |
 | 46 | REESE DNB | Reese DnB (BASS) | BASS | OSC2 a copy 10 cents off: unison; poly in the plugin: MONO for UNISON; unison 2 -> UNISON; dry in the plugin: WAVE's category sends | - |
-| 47 | ACID TECHNO | Acid Techno (BASS) | BASS | VEL -> ENV1 depth as FLT ENV's velocity; dry in the plugin: WAVE's category sends | - |
-| 48 | SUB SAW LAYR | Sub Saw Layer (BASS) | BASS | dry in the plugin: WAVE's category sends | - |
-| 49 | SUB STAB TEK | Sub Stab Tek (BASS) | BASS | dry in the plugin: WAVE's category sends | - |
-| 50 | REESE WOBBLE | Reese Wobble (BASS) | BASS | OSC2 a copy 12 cents off: unison; poly in the plugin: MONO for UNISON; unison 2 -> UNISON; dry in the plugin: WAVE's category sends | - |
+| 47 | ACID TECH | Acid Techno (BASS) | BASS | VEL -> ENV1 depth as FLT ENV's velocity; dry in the plugin: WAVE's category sends | - |
+| 48 | SUB LAYER | Sub Saw Layer (BASS) | BASS | dry in the plugin: WAVE's category sends | - |
+| 49 | TEK STAB | Sub Stab Tek (BASS) | BASS | dry in the plugin: WAVE's category sends | - |
+| 50 | REESE WOB | Reese Wobble (BASS) | BASS | OSC2 a copy 12 cents off: unison; poly in the plugin: MONO for UNISON; unison 2 -> UNISON; dry in the plugin: WAVE's category sends | - |
 
 50 presets, 34 with nothing lost.
 

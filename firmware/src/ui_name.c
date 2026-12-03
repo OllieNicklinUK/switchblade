@@ -9,7 +9,8 @@
  * project's (as loaded or last saved; none: "PROJECT A"), so SAVE, OCT+, OCT+ saves with the default name.
  * Writing needs the transport stopped (STOP TO SAVE; the screen stays).
  *
- * The keys type and never sound, record or send MIDI (seq.c keyboard_block: song.grid 2). Upper case, at most 12:
+ * The keys type and never sound, record or send MIDI (seq.c keyboard_block: song.grid 2). Upper case, at most 10 (a USER
+ * preset: HOME's large type) or 12 (a project):
  *   white keys   ABC (letters): AB CD EF GH IJK LM NO PQ RS TU VW XYZ, then 123 456 789 0-. ; phone style: a tap
  *                types the group's first character, another tap of the same key within 0.8 s the next one
  *                (cycling); another key or 0.8 s without a tap keeps it and moves on.
@@ -51,6 +52,10 @@ static struct {
 } nm __attribute__((section(".pool")));                /* (zero-initialised; main loop only: off the audio code's .bss) */
 
 static int name_on(void) { return nm.kind != NK_NONE; }
+/* the most a name may hold: a USER preset 10 (HOME's large type, the plan 2026-12-03 Phase 1: as the factory names; an
+ * older, longer name still loads and shows in the 1U size, and typing into it says NAME FULL), a project NM_LEN */
+#define NM_USER_LEN 10u
+static uint32_t nm_max(void) { return nm.kind <= NK_USER_RENAME ? NM_USER_LEN : NM_LEN; }
 static void name_close(void)
 {
     if (nm.kind)
@@ -134,7 +139,7 @@ static void nm_commit(void)                            /* the letter being cycle
 static int nm_insert(char c)                           /* at the cursor (it stays on it); 0 = full */
 {
     uint32_t i;
-    if (nm.len >= NM_LEN) {
+    if (nm.len >= nm_max()) {
         ui_message("NAME FULL");
         return 0;
     }
@@ -341,17 +346,17 @@ static void nm_title(char *b)
 static void nm_draw_field(void)
 {
     char b[24];
-    uint32_t i, empty = nm.len == 0u;
+    uint32_t i, empty = nm.len == 0u, cells = nm.len > nm_max() ? nm.len : nm_max();   /* (an older, longer name: all of it) */
     cv_begin(240, CARD_H, T_BG);
     cv_rrect(3, 0, 234, CARD_H, 4, T_SURF, T_BG);
     nm_title(b);
     cv_text_on(9, 2, &AF_S, b, T_MID, T_SURF);
     fmt_int(b, nm.len);
-    str_cpy(b + str_len(b), "/12", 4);
-    cv_text_r(231, 2, &AF_S, b, nm.len >= NM_LEN ? T_ACCENT : T_DIM, T_SURF);
+    str_cpy(b + str_len(b), nm_max() == NM_USER_LEN ? "/10" : "/12", 4);
+    cv_text_r(231, 2, &AF_S, b, nm.len >= nm_max() ? T_ACCENT : T_DIM, T_SURF);
     if (nm.kind <= NK_USER_RENAME)                     /* USER: the category KNOB 3 sets, left of the count */
         cv_text_r(231 - text_w(&AF_S, b) - 10, 2, &AF_S, CAT_NAME[nm.cat % NCAT], T_THEME, T_SURF);
-    for (i = 0; i < NM_LEN; i++) {
+    for (i = 0; i < cells; i++) {
         int32_t x = NM_CX(i);
         char c[2] = {empty ? nm.ph[i] : i < nm.len ? nm.s[i] : 0, 0};
         uint16_t bg = T_SURF, fg = empty ? T_DIM : T_TEXT;
@@ -373,8 +378,8 @@ static void nm_draw_field(void)
             cv_text_in(x, 18 + CAP_IN(M, 22), 18, &AF_M, c, fg, bg);   /* its ink across, the capitals' band up and down */
         }
     }
-    if (nm.cur >= NM_LEN)                              /* full, the cursor past the end: a bar */
-        cv_rrect(NM_CX(NM_LEN) + 1, 18, 3, 22, 1, T_ACCENT, T_SURF);
+    if (nm.cur >= cells)                               /* full, the cursor past the last cell: a bar */
+        cv_rrect(NM_CX(cells) + 1, 18, 3, 22, 1, T_ACCENT, T_SURF);
     cv_blit(0, Y_LABEL);
 }
 static void nm_draw_panel(void)

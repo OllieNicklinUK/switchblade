@@ -1046,14 +1046,14 @@ int main(int argc, char **argv)
         j->chor = (uint8_t)(cm + 1u);
     }
     {   /* DIST (FX.1): the per-track Scream-style distortion's cost: one OB-Z part with P_DIST forced off / 127, and the dearest legal mix
-         * (2 x ACID OVERDRIVE x1 + 2 x DRIFT FAT SAW BASS x3, CHOR off) with P_DIST forced off / 127 on all four tracks; the pairs' difference is DIST's */
+         * (2 x ACID OVERDRIVE x1 + 2 x DRIFT FAT SAW BS x3, CHOR off) with P_DIST forced off / 127 on all four tracks; the pairs' difference is DIST's */
         static const char *const DN[4] = {"cpu/DIST/1part_off", "cpu/DIST/1part_on", "cpu/DIST/worst_mix_off", "cpu/DIST/worst_mix_on"};
         uint32_t k, a = 0, f = 0, q;
         for (q = 0; q < ENGINES[ENGI_ACID]->npresets; q++)
             if (!strcmp(ENGINES[ENGI_ACID]->presets[q].name, "OVERDRIVE"))
                 a = q;
         for (q = 0; q < ENGINES[ENGI_DRIFT]->npresets; q++)
-            if (!strcmp(ENGINES[ENGI_DRIFT]->presets[q].name, "FAT SAW BASS"))
+            if (!strcmp(ENGINES[ENGI_DRIFT]->presets[q].name, "FAT SAW BS"))
                 f = q;
         for (k = 0; k < 4u; k++) {
             job_t *j = add(J_CPU, DN[k]);

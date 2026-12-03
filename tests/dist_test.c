@@ -224,12 +224,12 @@ static void test_bound(void)
     /* the engines: an OVERDRIVE ACID patch, a dense JUNO chord (3 voices), through the real part path (mod_begin, track_render, track_dist) */
     {
         uint32_t e, pi, nb;
-        static const char *const WHO[3] = {"ACID OVERDRIVE", "DRIFT FAT SAW BASS x3", "OB-Z SAW LEAD x8"};
+        static const char *const WHO[3] = {"ACID OVERDRIVE", "DRIFT FAT SAW BS x3", "OB-Z SAW LEAD x8"};
         for (k = 0; k < 3u; k++) {
             int32_t pre = 0, post = 0;
             e = k == 0 ? ENGI_ACID : k == 1 ? ENGI_DRIFT : ENGI_OBX;
             for (pi = 0; pi < ENGINES[e]->npresets; pi++)
-                if (!strcmp(ENGINES[e]->presets[pi].name, k == 0 ? "OVERDRIVE" : k == 1 ? "FAT SAW BASS" : "SAW LEAD"))
+                if (!strcmp(ENGINES[e]->presets[pi].name, k == 0 ? "OVERDRIVE" : k == 1 ? "FAT SAW BS" : "SAW LEAD"))
                     break;
             if (pi == ENGINES[e]->npresets)
                 pi = 0;
@@ -595,7 +595,7 @@ static void test_cost(void)
           DIST_COST_MAX, nx, mx);
 }
 
-/* the mix with the dearest legal load (2 x ACID OVERDRIVE x1 + 2 x DRIFT FAT SAW BASS x3), DIST 0 or d on every track */
+/* the mix with the dearest legal load (2 x ACID OVERDRIVE x1 + 2 x DRIFT FAT SAW BS x3), DIST 0 or d on every track */
 int wm_only = -1;
 static double worst_mix_in(int d)
 {
@@ -608,7 +608,7 @@ static double worst_mix_in(int d)
         track_t *t = &trk[p];
         e = p < 2u ? ENGI_ACID : ENGI_DRIFT;
         for (pi = 0; pi < ENGINES[e]->npresets; pi++)
-            if (!strcmp(ENGINES[e]->presets[pi].name, p < 2u ? "OVERDRIVE" : "FAT SAW BASS"))
+            if (!strcmp(ENGINES[e]->presets[pi].name, p < 2u ? "OVERDRIVE" : "FAT SAW BS"))
                 break;
         host_preset(t, e, pi < ENGINES[e]->npresets ? pi : 0u);
         t->p[P_VOICE] = V_POLY;
@@ -659,7 +659,7 @@ static int render_wav(const char *dir, const char *tag, const int *P, int np)
     static const struct { uint32_t e; const char *name, *label; uint32_t cat; } W[3] = {
         {ENGI_OBX, "SUB LEAD", "OBZ_bass", CAT_BASS},             /* (OB-Z has no BASS preset: SUB LEAD on the OFFBEAT bass pattern) */
         {ENGI_ACID, "OVERDRIVE", "NANO_acid", CAT_ACID},          /* ACID pattern x2 (accents, slides) */
-        {ENGI_DRIFT, "DRIFT CHORDS", "JUNO_chord", CAT_KEYS}};     /* a 4-note chord held 3 s */
+        {ENGI_DRIFT, "DRIFT CHRD", "JUNO_chord", CAT_KEYS}};     /* a 4-note chord held 3 s */
     uint32_t w, pi, cat;
     int k;
     mkdir(dir, 0777);
@@ -733,7 +733,7 @@ int main(int argc, char **argv)
     }
     if (instr_now()) {
         double a = worst_mix(0), b = worst_mix(127), c = worst_mix(64);
-        printf("dist:   the dearest legal mix (2 x ACID OVERDRIVE x1 + 2 x DRIFT FAT SAW BASS x3, CHOR off): %.0f host instructions / sample with DIST off, %.0f with P_DIST 64 on all four (%+.0f), %.0f with P_DIST 127 (%+.0f)\n",
+        printf("dist:   the dearest legal mix (2 x ACID OVERDRIVE x1 + 2 x DRIFT FAT SAW BS x3, CHOR off): %.0f host instructions / sample with DIST off, %.0f with P_DIST 64 on all four (%+.0f), %.0f with P_DIST 127 (%+.0f)\n",
                a, c, c - a, b, b - a);
         check(b - a <= DIST_MIX_MAX, "cost: DIST on all four tracks adds at most %.0f host instructions / sample (%+.0f; the Scream loop added 1117)", DIST_MIX_MAX, b - a);
     }

@@ -47,18 +47,25 @@ for n in ("Brass Ens. 1", "Brass Ens. 2", "Brass Ens. 3", "Funky Horn", "Slap Ho
     CAT[n] = "LEAD"
 for n in ("Elec. Bass 1", "Elec. Bass 2", "Slap Bass", "Metallic Bass"):
     CAT[n] = "BASS"
-SHORT = {"SYMPHONIC ENS. 1": "SYMPHONIC 1", "SYMPHONIC ENS. 2": "SYMPHONIC 2", "SYMPHONIC ENS. 3": "SYMPHONIC 3",
-         "STRING ENS. 1": "STRINGS 1", "STRING ENS. 2": "STRINGS 2", "SYNTH ENS. 1": "SYNTH ENS 1", "SYNTH ENS. 2": "SYNTH ENS 2",
-         "SWEET STRINGS": "SWEET STRNGS", "FEMALE CHORUS": "FEMALE CHOIR", "BRASS ENS. 1": "BRASS ENS 1",
-         "BRASS ENS. 2": "BRASS ENS 2", "BRASS ENS. 3": "BRASS ENS 3", "BLUES HARMONICA": "BLUES HARP",
-         "HONKY-TONK PIANO": "HONKY TONK", "METAL HONKY-TONK": "METAL HONKY", "SYNTH CELESTA": "SYNTH CELSTA",
+SHORT = {"SYMPHONIC ENS. 1": "SYMPHONIC 1", "SYMPHONIC ENS. 2": "SYMPHONIC 2", "SYMPHONIC ENS. 3": "SYMPHNY 3",
+         "STRING ENS. 1": "STRINGS 1", "STRING ENS. 2": "STRINGS 2", "SYNTH ENS. 1": "SYN ENS 1", "SYNTH ENS. 2": "SYNTH ENS 2",
+         "SWEET STRINGS": "SWEET STR", "FEMALE CHORUS": "FEM CHOIR", "BRASS ENS. 1": "BRASS EN 1",
+         "BRASS ENS. 2": "BRASS EN 2", "BRASS ENS. 3": "BRASS EN 3", "BLUES HARMONICA": "BLUES HRP",
+         "HONKY-TONK PIANO": "HONKY TNK", "METAL HONKY-TONK": "METL HONK", "SYNTH CELESTA": "SYN CELSTA",
          "ELEC. PIANO": "ELEC PIANO", "SYNTH CLAVI.": "SYNTH CLAVI", "SOFT XYLOPHONE": "SOFT XYLO", "ACO. GUITAR 1": "ACO GUITAR 1",
-         "ACO. GUITAR 2": "ACO GUITAR 2", "SEMIACO. GUITAR": "SEMIACO GTR", "ELEC. GUITAR 1": "ELEC GTR 1",
-         "ELEC. GUITAR 2": "ELEC GTR 2", "ELEC. BASS 1": "ELEC BASS 1", "ELEC. BASS 2": "ELEC BASS 2",
-         "METALLIC BASS": "METAL BASS", "METALLIC SOUND": "METAL SOUND", "PLUNK EXTEND": "PLUNK EXTND",
-         "HARPSICHORD 1": "HARPSICHRD 1", "HARPSICHORD 2": "HARPSICHRD 2", "DOUBLE ATTACK": "DOUBLE ATTCK",
-         "SYNTH VIB. 1": "SYNTH VIB 1", "SYNTH VIB. 2": "SYNTH VIB 2", "SYNTH VIB. 3": "SYNTH VIB 3", "SPACE VOICE 1": "SPACE VOX 1",
-         "SPACE VOICE 2": "SPACE VOX 2", "SOUTHERN WING": "SOUTHRN WING", "MAGICAL WIND": "MAGICAL WIND"}
+         "ACO. GUITAR 2": "ACO GTR 2", "SEMIACO. GUITAR": "SEMIAC GTR", "ELEC. GUITAR 1": "ELEC GTR 1",
+         "ELEC. GUITAR 2": "ELEC GTR 2", "ELEC. BASS 1": "ELEC BS 1", "ELEC. BASS 2": "ELEC BS 2",
+         "METALLIC BASS": "METAL BASS", "METALLIC SOUND": "METAL SND", "PLUNK EXTEND": "PLUNK EXTND",
+         "HARPSICHORD 1": "HARPSICHRD 1", "HARPSICHORD 2": "HARPSICHRD 2", "DOUBLE ATTACK": "DBL ATTACK",
+         "SYNTH VIB. 1": "SYN VIB 1", "SYNTH VIB. 2": "SYN VIB 2", "SYNTH VIB. 3": "SYN VIB 3", "SPACE VOICE 1": "SPACE VOX 1",
+         "SPACE VOICE 2": "SPACE VOX2", "SOUTHERN WING": "SOUTHRN WING", "MAGICAL WIND": "MAGICAL WIND"}
+# Switch Blade plan 2026-12-03 Phase 1: every factory name at most NAME_MAX characters and 158 px in HOME's large type
+# (tests/ui_test.c test_name_fit). Tones whose name passes SHORT unchanged but is too long or too wide: their FM-1 name. A picked tone still over NAME_MAX fails the run
+NAME_MAX = 10
+FIT = {"MEOW ATTACK": "MEOW ATTK", "LIGHT ATTACK": "LIGHT ATTK", "MALE CHORUS": "MALE CHOR", "JAZZ ORGAN 1": "JAZZ ORG 1",
+       "PIPE ORGAN 2": "PIPE ORG 2",
+       "FUNKY HORN": "FUNKY HRN", "SHAKUHACHI": "SHAKUHAC", "MARS SOUND": "MARS SND", "SYNTH HARP": "SYN HARP",
+       "PEARL DROP": "PEARL DRP"}
 WAVE = {0: 0, 1: 1, 2: 2, 4: 3, 5: 4}                   # 3-bit codes -> CZ-Z's SAW SQR PULS DSIN SAWP (6: RES1..3 by suffix)
 
 
@@ -177,7 +184,8 @@ def main():
     cand = []
     for k, f in enumerate(files):
         n = names[k]
-        nm = SHORT.get(n.upper(), n.upper().replace(".", ""))[:12].rstrip()
+        nm = SHORT.get(n.upper(), n.upper().replace(".", "")).strip()
+        nm = FIT.get(nm, nm)                         # (no cut: a name over NAME_MAX fails below, once picked)
         p, lost, notes, score = convert(tone(f), nm)
         p["cat"] = CAT.get(n, "KEYS")
         cand.append((score, k, n, p, lost, notes))
@@ -189,6 +197,8 @@ def main():
         pick += sorted(c, key=lambda x: x[1])
     out = []
     for score, k, n, p, lost, notes in pick:
+        if len(p["name"]) > NAME_MAX:
+            raise SystemExit(f"czz_cz230s_presets: {n} -> {p['name']!r} is over {NAME_MAX} characters: add it to SHORT or FIT")
         p["mono"] = 1 if p["cat"] in ("LEAD", "BASS") else 0
         p["fx"] = FX[p["cat"]]
         p["pat"] = PAT[p["cat"]]

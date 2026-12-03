@@ -2993,17 +2993,16 @@ static int test_name(void)
     bad += check("  KNOB 1 to the end, KNOB 2 adds a character there (A)", str_eq(nm.s, "ACEDK20E.A") && nm.cur == 9u && nm.len == 10u);
     turn(EN_K2, -2);
     bad += check("  .. and turns it back past SPACE to the last symbol (+)", nm.s[9] == '+');
-    /* full */
+    /* full (a USER preset: 10, HOME's large type, the plan 2026-12-03 Phase 1; a project 12, test_name_fit) */
     nm_tap(nm_black_key(NB_RIGHT, 0));
-    nm_tap(white(7)); frames(800); nm_tap(white(7)); frames(800);
     ui.msg_t = 0;
     nm_tap(white(7));
-    bad += check("  12 characters at most: NAME FULL, nothing typed", nm.len == 12u && msg_is("NAME FULL") && str_eq(nm.s, "ACEDK20E.+PP"));
+    bad += check("  10 characters at most (USER): NAME FULL, nothing typed", nm.len == 10u && msg_is("NAME FULL") && str_eq(nm.s, "ACEDK20E.+"));
     /* held DELETE repeats */
     fm1_in.notes |= 1u << nm_black_key(NB_DEL, 0); host_notes |= 1u << nm_black_key(NB_DEL, 0);
     frames(16 * 40);
     fm1_in.notes &= ~(1u << nm_black_key(NB_DEL, 0)); frame();
-    bad += check("  DELETE held 0.64 s: one, then it repeats after 0.45 s, every 0.09 s (3 in all)", nm.len == 9u);
+    bad += check("  DELETE held 0.64 s: one, then it repeats after 0.45 s, every 0.09 s (3 in all)", nm.len == 7u);
     /* the keys never sound, record or send MIDI */
     usb.config = 1; mo = mo_w; song.rec = 1;
     {
@@ -8367,6 +8366,61 @@ static int test_help(void)
 /* Task 5.3: ACID reads a step's accent and slide, and the big UI edits both. On track 3 (trk[2]) with the ACID machine
  * set explicitly: STEP page, step 1, FLAG (KNOB 4) up to A+S -> flags == ACC | SLD; played, step 2 starts as a slide
  * (t->slide_glide, seq.c) and step 1 as an accent (velocity 127) */
+/* the plan 2026-12-03 Phase 1: every factory name fits HOME's large type (ui_rack.c: AF_DL in 158 px, else the 1U size)
+ * and is at most 10 characters (tools/four_presets.py NAME_MAX, the authoring rule); NAME caps a USER preset at 10 and a
+ * project at 12. The width is the real gate: ten wide capitals could still miss 158 px */
+static int test_name_fit(void)
+{
+    int bad = 0, ok = 1;
+    uint32_t e, k, n = 0, i;
+    int32_t worst = 0;
+    char wn[24] = "";
+    for (e = 0; e < NENGINES; e++)
+        for (k = 0; k < ENGINES[e]->npresets; k++) {
+            const char *s = ENGINES[e]->presets[k].name;
+            int32_t w = text_w(&AF_DL, s);
+            n++;
+            if (w > worst) {
+                worst = w;
+                snprintf(wn, sizeof wn, "%s", s);
+            }
+            if (w > 158 || str_len(s) > 10u) {
+                printf("ui:   %s %u \"%s\": %d px, %u characters\n", ENGINES[e]->name, (unsigned)k, s, (int)w,
+                       (unsigned)str_len(s));
+                ok = 0;
+            }
+        }
+    printf("ui:   %u factory names; the widest \"%s\" %d px of 158\n", (unsigned)n, wn, (int)worst);
+    {   /* (reported: the 1U units' name window, AF_D in 109 px, ui_rack.c rk_unit1, cuts what does not fit) */
+        uint32_t cut = 0;
+        for (e = 0; e < NENGINES; e++)
+            for (k = 0; k < ENGINES[e]->npresets; k++)
+                if (text_w(&AF_D, ENGINES[e]->presets[k].name) > 109) {
+                    printf("ui:   1U cuts %s \"%s\": %d px of 109\n", ENGINES[e]->name, ENGINES[e]->presets[k].name,
+                           (int)text_w(&AF_D, ENGINES[e]->presets[k].name));
+                    cut++;
+                }
+        printf("ui:   %u names cut in the 1U units\n", (unsigned)cut);
+    }
+    bad += check("names: every factory name in the large type (158 px), at most 10 characters", ok && n == NENGINES * 50u);
+    name_open(NK_USER_SAVE, 0);
+    nm.len = nm.cur = 0;
+    nm.s[0] = 0;
+    for (i = 0; i < 12u; i++)
+        nm_insert('W');
+    ok = nm.len == 10u;
+    name_close();
+    name_open(NK_PROJ_SAVE, 0);
+    nm.len = nm.cur = 0;
+    nm.s[0] = 0;
+    for (i = 0; i < 14u; i++)
+        nm_insert('W');
+    ok = ok && nm.len == NM_LEN;
+    name_close();
+    bad += check("names: NAME holds 10 characters for a USER preset, 12 for a project", ok);
+    return bad;
+}
+
 static int test_acid_flags(void)
 {
     int bad = 0, ok;
@@ -8536,6 +8590,7 @@ int main(void)
     bad += test_help();
     bad += test_no_flash();
     bad += test_acid_flags();
+    bad += test_name_fit();
 
     printf(bad ? "ui: %d FAILED\n" : "ui: all passed\n", bad);
     return bad ? 1 : 0;

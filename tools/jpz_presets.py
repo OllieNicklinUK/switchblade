@@ -52,23 +52,23 @@ ROM_SINGLES, ROM_PERFS, ROM_PATCH, ROM_PERF = 0x562B6, 0x5B2B6, 160, 0x180
 #   source "A": Alan's bank, slot 1..128; "R": the ROM, "S<n>" its single patch n (1..128) or "P<n>U" / "P<n>L" a part of
 #   performance n (1..69)
 PICK = [
-    ("A", 34, "LEAD", "CLASSIC"), ("A", 73, "LEAD", "SAW LEGND1"), ("A", 78, "LEAD", "SAW LEGND6"),
-    ("A", 80, "LEAD", "SAW LEGND8"), ("A", 90, "LEAD", "TRANCY ARP"), ("A", 24, "LEAD", "TRANCE 99"),
-    ("A", 25, "LEAD", "70S SPRSAW"), ("A", 31, "LEAD", "BPF SAW"), ("A", 37, "LEAD", "DOUBLETREE"),
+    ("A", 34, "LEAD", "CLASSIC"), ("A", 73, "LEAD", "LEGEND 1"), ("A", 78, "LEAD", "LEGEND 6"),
+    ("A", 80, "LEAD", "LEGEND 8"), ("A", 90, "LEAD", "TRNCY ARP"), ("A", 24, "LEAD", "TRANCE 99"),
+    ("A", 25, "LEAD", "70S SSAW"), ("A", 31, "LEAD", "BPF SAW"), ("A", 37, "LEAD", "DOUBLTREE"),
     ("A", 43, "LEAD", "FUNNY FACE"), ("A", 44, "LEAD", "GAS BRASS"), ("A", 52, "LEAD", "JP8 BRASS"),
     ("A", 54, "LEAD", "JUST 2 OSC"), ("A", 60, "LEAD", "NO SPR REQ"), ("A", 62, "LEAD", "PHRYGIAN"),
-    ("A", 67, "LEAD", "PUNCHY 7TH"), ("A", 72, "LEAD", "RESY BETSY"), ("A", 94, "LEAD", "WHATS THAT"),
-    ("R", "S073", "ATMOS", "STR MACHIN"), ("R", "S074", "ATMOS", "TRON VLNS"), ("R", "S075", "ATMOS", "LUX SYMPH"),
+    ("A", 67, "LEAD", "PUNCH 7TH"), ("A", 72, "LEAD", "RESY BETSY"), ("A", 94, "LEAD", "WHATS THT"),
+    ("R", "S073", "ATMOS", "STR MACHN"), ("R", "S074", "ATMOS", "TRON VLNS"), ("R", "S075", "ATMOS", "LUX SYMPH"),
     ("R", "S076", "ATMOS", "DEBUSSY"), ("R", "S077", "ATMOS", "BPF STRING"), ("R", "S078", "ATMOS", "DETUNE STR"),
     ("R", "S079", "ATMOS", "JUNO B81"), ("R", "S080", "ATMOS", "RICHLAND"), ("R", "P28L", "ATMOS", "EMPEROR"),
     ("A", 104, "ATMOS", "INTO SUN"), ("A", 118, "ATMOS", "BLANKET"), ("A", 111, "ATMOS", "PHASED"),
     ("A", 119, "ATMOS", "WHISP"),
-    ("R", "S028", "KEYS", "SEP WAYS"), ("R", "S029", "KEYS", "FOR RPS"), ("R", "S030", "KEYS", "BREAD+BUTR"),
+    ("R", "S028", "KEYS", "SEP WAYS"), ("R", "S029", "KEYS", "FOR RPS"), ("R", "S030", "KEYS", "BREAD+BTR"),
     ("R", "S031", "KEYS", "SILK 5THS"), ("R", "P01U", "KEYS", "CHARIOTS"), ("R", "P12U", "KEYS", "1979"),
     ("R", "S096", "KEYS", "REPLICANT"), ("A", 128, "KEYS", "VAN DYK"), ("A", 123, "KEYS", "DETUNED"),
     ("A", 125, "KEYS", "RUSH"),
     ("R", "S006", "BASS", "BIG+DARK"), ("R", "S007", "BASS", "BASS FLOW"), ("R", "S008", "BASS", "JUNO BASS"),
-    ("R", "S010", "BASS", "JUICE BASS"), ("R", "S011", "BASS", "DREAMS"), ("A", 12, "BASS", "MOOGTASTIC"),
+    ("R", "S010", "BASS", "JUICE BASS"), ("R", "S011", "BASS", "DREAMS"), ("A", 12, "BASS", "MOOGTASTC"),
     ("A", 19, "BASS", "SUB PUNCH"), ("A", 22, "BASS", "TYAS BASS"), ("A", 63, "BASS", "PORTA SAW"),
 ]
 NAME_MAX = 10

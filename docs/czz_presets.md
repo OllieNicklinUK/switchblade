@@ -6,54 +6,54 @@ are approximated or lost, per preset below.
 
 | # | CZ-Z | CZ-230S tone | Category | Notes | Lost |
 |---|---|---|---|---|---|
-| 1 | BRASS ENS 1 | Brass Ens. 1 (Pre 00) | LEAD | line 2 +0 st 6/60; DCA 5 steps as an ADSR | line 1's second waveform; line 2's second waveform; the pitch envelope (level 26) |
-| 2 | BRASS ENS 2 | Brass Ens. 2 (Pre 01) | LEAD | line 2 +0 st 6/60; DCA 5 steps as an ADSR | the pitch envelope (level 26) |
-| 3 | BRASS ENS 3 | Brass Ens. 3 (Pre 02) | LEAD | line 2 -12 st 7/60; vibrato as the LFO | line 2's own DCA / DCW envelopes |
-| 4 | FUNKY HORN | Funky Horn (Pre 14) | LEAD | line 2 +0 st 5/60 | the tone's octave -1; the pitch envelope (level 26) |
+| 1 | BRASS EN 1 | Brass Ens. 1 (Pre 00) | LEAD | line 2 +0 st 6/60; DCA 5 steps as an ADSR | line 1's second waveform; line 2's second waveform; the pitch envelope (level 26) |
+| 2 | BRASS EN 2 | Brass Ens. 2 (Pre 01) | LEAD | line 2 +0 st 6/60; DCA 5 steps as an ADSR | the pitch envelope (level 26) |
+| 3 | BRASS EN 3 | Brass Ens. 3 (Pre 02) | LEAD | line 2 -12 st 7/60; vibrato as the LFO | line 2's own DCA / DCW envelopes |
+| 4 | FUNKY HRN | Funky Horn (Pre 14) | LEAD | line 2 +0 st 5/60 | the tone's octave -1; the pitch envelope (level 26) |
 | 5 | SLAP HORN | Slap Horn (Pre 15) | LEAD | line 2 +24 st 4/60; vibrato as the LFO | line 2's second waveform; line 2's own DCA / DCW envelopes; the pitch envelope (level 43) |
 | 6 | WAH VOICE | Wah Voice (Pre 29) | LEAD | line 2 +0 st 2/60; vibrato as the LFO | the tone's octave -1; line 2's own DCA / DCW envelopes |
 | 7 | TRUMPET | Trumpet (Pre 30) | LEAD | vibrato as the LFO | line 2's own DCA / DCW envelopes |
 | 8 | FLUTE | Flute (Pre 31) | LEAD | line 2 -8 st 0/60; vibrato as the LFO | the tone's octave +1; line 2's own DCA / DCW envelopes |
 | 9 | WHISTLE | Whistle (Pre 32) | LEAD | vibrato as the LFO | the tone's octave +1; the pitch envelope (level 55) |
-| 10 | BLUES HARP | Blues Harmonica (Pre 35) | LEAD | line 2 +36 st 0/60; vibrato as the LFO | line 2's own DCA / DCW envelopes; the pitch envelope (level 55) |
-| 11 | SHAKUHACHI | Shakuhachi (Pre 36) | LEAD | line 2 -8 st 0/60; DCA 6 steps as an ADSR; vibrato as the LFO | line 2's own DCA / DCW envelopes |
+| 10 | BLUES HRP | Blues Harmonica (Pre 35) | LEAD | line 2 +36 st 0/60; vibrato as the LFO | line 2's own DCA / DCW envelopes; the pitch envelope (level 55) |
+| 11 | SHAKUHAC | Shakuhachi (Pre 36) | LEAD | line 2 -8 st 0/60; DCA 6 steps as an ADSR; vibrato as the LFO | line 2's own DCA / DCW envelopes |
 | 12 | SYNTH REED | Synth Reed (Pre 40) | LEAD | - | the pitch envelope (level 55) |
-| 13 | MEOW ATTACK | Meow Attack (Pre 43) | LEAD | line 2 -12 st 10/60; vibrato as the LFO | the tone's octave +1; the pitch envelope (level 8) |
-| 14 | SYMPHONIC 3 | Symphonic Ens. 3 (Pre 05) | ATMOS | line 2 +0 st 3/60; vibrato as the LFO | line 2's own DCA / DCW envelopes; the pitch envelope (level 22) |
+| 13 | MEOW ATTK | Meow Attack (Pre 43) | LEAD | line 2 -12 st 10/60; vibrato as the LFO | the tone's octave +1; the pitch envelope (level 8) |
+| 14 | SYMPHNY 3 | Symphonic Ens. 3 (Pre 05) | ATMOS | line 2 +0 st 3/60; vibrato as the LFO | line 2's own DCA / DCW envelopes; the pitch envelope (level 22) |
 | 15 | STRINGS 1 | String Ens. 1 (Pre 06) | ATMOS | line 2 +0 st 7/60; vibrato as the LFO | - |
 | 16 | STRINGS 2 | String Ens. 2 (Pre 07) | ATMOS | line 2 +0 st 8/60; vibrato as the LFO | the tone's octave +1 |
-| 17 | SYNTH ENS 1 | Synth Ens. 1 (Pre 08) | ATMOS | line 2 +0 st 10/60; vibrato as the LFO | the tone's octave +1; line 1's second waveform; line 2's second waveform |
-| 18 | MARS SOUND | Mars Sound (Pre 11) | ATMOS | line 2 +0 st 5/60 | the pitch envelope (level 58) |
-| 19 | SWEET STRNGS | Sweet Strings (Pre 16) | ATMOS | vibrato as the LFO | - |
-| 20 | LIGHT ATTACK | Light Attack (Pre 17) | ATMOS | line 2 -12 st 4/60; vibrato as the LFO | the tone's octave +1; line 1's second waveform; line 2's own DCA / DCW envelopes |
-| 21 | FEMALE CHOIR | Female Chorus (Pre 25) | ATMOS | line 2 +0 st 8/60; vibrato as the LFO | the pitch envelope (level 55) |
-| 22 | MALE CHORUS | Male Chorus (Pre 26) | ATMOS | line 2 +0 st 2/60; vibrato as the LFO | the tone's octave -1; line 2's own DCA / DCW envelopes; the pitch envelope (level 2) |
-| 23 | SPACE VOX 2 | Space Voice 2 (Pre 28) | ATMOS | line 2 -12 st 7/60; vibrato as the LFO | the tone's octave +1; line 1's second waveform; line 2's own DCA / DCW envelopes |
+| 17 | SYN ENS 1 | Synth Ens. 1 (Pre 08) | ATMOS | line 2 +0 st 10/60; vibrato as the LFO | the tone's octave +1; line 1's second waveform; line 2's second waveform |
+| 18 | MARS SND | Mars Sound (Pre 11) | ATMOS | line 2 +0 st 5/60 | the pitch envelope (level 58) |
+| 19 | SWEET STR | Sweet Strings (Pre 16) | ATMOS | vibrato as the LFO | - |
+| 20 | LIGHT ATTK | Light Attack (Pre 17) | ATMOS | line 2 -12 st 4/60; vibrato as the LFO | the tone's octave +1; line 1's second waveform; line 2's own DCA / DCW envelopes |
+| 21 | FEM CHOIR | Female Chorus (Pre 25) | ATMOS | line 2 +0 st 8/60; vibrato as the LFO | the pitch envelope (level 55) |
+| 22 | MALE CHOR | Male Chorus (Pre 26) | ATMOS | line 2 +0 st 2/60; vibrato as the LFO | the tone's octave -1; line 2's own DCA / DCW envelopes; the pitch envelope (level 2) |
+| 23 | SPACE VOX2 | Space Voice 2 (Pre 28) | ATMOS | line 2 -12 st 7/60; vibrato as the LFO | the tone's octave +1; line 1's second waveform; line 2's own DCA / DCW envelopes |
 | 24 | FANTASY 2 | Fantasy 2 (Pre 46) | ATMOS | line 2 +0 st 4/60; DCA 6 steps as an ADSR; vibrato as the LFO | the tone's octave +1; line 2's own DCA / DCW envelopes |
 | 25 | LIGHT HARP | Light Harp (Pre 10) | KEYS | line 2 +0 st 5/60; vibrato as the LFO | line 2's own DCA / DCW envelopes |
-| 26 | SYNTH HARP | Synth Harp (Pre 18) | KEYS | - | the pitch envelope (level 56) |
-| 27 | METAL SOUND | Metallic Sound (Pre 19) | KEYS | line 2 +45 st 36/60; vibrato as the LFO | line 2's second waveform; line 2's own DCA / DCW envelopes |
-| 28 | JAZZ ORGAN 1 | Jazz Organ 1 (Pre 20) | KEYS | line 2 +19 st 6/60; vibrato as the LFO | line 1's second waveform; line 2's own DCA / DCW envelopes |
-| 29 | PIPE ORGAN 2 | Pipe Organ 2 (Pre 23) | KEYS | line 2 +24 st 0/60 | the tone's octave +1 |
+| 26 | SYN HARP | Synth Harp (Pre 18) | KEYS | - | the pitch envelope (level 56) |
+| 27 | METAL SND | Metallic Sound (Pre 19) | KEYS | line 2 +45 st 36/60; vibrato as the LFO | line 2's second waveform; line 2's own DCA / DCW envelopes |
+| 28 | JAZZ ORG 1 | Jazz Organ 1 (Pre 20) | KEYS | line 2 +19 st 6/60; vibrato as the LFO | line 1's second waveform; line 2's own DCA / DCW envelopes |
+| 29 | PIPE ORG 2 | Pipe Organ 2 (Pre 23) | KEYS | line 2 +24 st 0/60 | the tone's octave +1 |
 | 30 | KOTO | Koto (Pre 37) | KEYS | line 2 +12 st 3/60 | the tone's octave +1; line 1's second waveform; line 2's second waveform |
-| 31 | PEARL DROP | Pearl Drop (Pre 41) | KEYS | line 2 -12 st 10/60 | the tone's octave +1; line 2's own DCA / DCW envelopes |
+| 31 | PEARL DRP | Pearl Drop (Pre 41) | KEYS | line 2 -12 st 10/60 | the tone's octave +1; line 2's own DCA / DCW envelopes |
 | 32 | PIANO 1 | Piano 1 (Pre 50) | KEYS | line 2 +0 st 1/60; DCA 5 steps as an ADSR | line 2's own DCA / DCW envelopes |
 | 33 | PIANO 2 | Piano 2 (Pre 51) | KEYS | DCA 5 steps as an ADSR | line 1's second waveform; line 2's second waveform |
-| 34 | HONKY TONK | Honky-Tonk Piano (Pre 53) | KEYS | line 2 +0 st 14/60; DCA 5 steps as an ADSR | the tone's octave +1; line 1's second waveform; line 2's second waveform |
-| 35 | METAL HONKY | Metal Honky-Tonk (Pre 58) | KEYS | line 2 +0 st 9/60 | line 2's own DCA / DCW envelopes; the pitch envelope (level 45) |
-| 36 | DOUBLE ATTCK | Double Attack (Pre 59) | KEYS | line 2 +0 st 9/60; DCA 8 steps as an ADSR | the tone's octave +1; line 1's second waveform; line 2's second waveform |
+| 34 | HONKY TNK | Honky-Tonk Piano (Pre 53) | KEYS | line 2 +0 st 14/60; DCA 5 steps as an ADSR | the tone's octave +1; line 1's second waveform; line 2's second waveform |
+| 35 | METL HONK | Metal Honky-Tonk (Pre 58) | KEYS | line 2 +0 st 9/60 | line 2's own DCA / DCW envelopes; the pitch envelope (level 45) |
+| 36 | DBL ATTACK | Double Attack (Pre 59) | KEYS | line 2 +0 st 9/60; DCA 8 steps as an ADSR | the tone's octave +1; line 1's second waveform; line 2's second waveform |
 | 37 | CARILLON | Carillon (Pre 61) | KEYS | line 2 +25 st 45/60 | line 2's own DCA / DCW envelopes |
-| 38 | SYNTH CELSTA | Synth Celesta (Pre 62) | KEYS | line 2 +35 st 0/60; DCA 7 steps as an ADSR | the tone's octave +1; line 2's own DCA / DCW envelopes |
-| 39 | SYNTH VIB 1 | Synth Vib. 1 (Pre 63) | KEYS | line 2 +28 st 0/60; vibrato as the LFO | the tone's octave +1; line 2's own DCA / DCW envelopes |
-| 40 | SYNTH VIB 2 | Synth Vib. 2 (Pre 64) | KEYS | line 2 +24 st 0/60; vibrato as the LFO | line 2's own DCA / DCW envelopes |
-| 41 | SYNTH VIB 3 | Synth Vib. 3 (Pre 65) | KEYS | DCA 8 steps as an ADSR | the tone's octave +1 |
+| 38 | SYN CELSTA | Synth Celesta (Pre 62) | KEYS | line 2 +35 st 0/60; DCA 7 steps as an ADSR | the tone's octave +1; line 2's own DCA / DCW envelopes |
+| 39 | SYN VIB 1 | Synth Vib. 1 (Pre 63) | KEYS | line 2 +28 st 0/60; vibrato as the LFO | the tone's octave +1; line 2's own DCA / DCW envelopes |
+| 40 | SYN VIB 2 | Synth Vib. 2 (Pre 64) | KEYS | line 2 +24 st 0/60; vibrato as the LFO | line 2's own DCA / DCW envelopes |
+| 41 | SYN VIB 3 | Synth Vib. 3 (Pre 65) | KEYS | DCA 8 steps as an ADSR | the tone's octave +1 |
 | 42 | BELL-LYRA | Bell-Lyra (Pre 66) | KEYS | line 2 +34 st 27/60 | the tone's octave +1; line 2's own DCA / DCW envelopes; the pitch envelope (level 33) |
 | 43 | SOFT XYLO | Soft Xylophone (Pre 68) | KEYS | line 2 +36 st 0/60; vibrato as the LFO | the tone's octave +1; line 2's own DCA / DCW envelopes |
 | 44 | MARIMBA | Marimba (Pre 69) | KEYS | line 2 +46 st 3/60; vibrato as the LFO | line 2's own DCA / DCW envelopes; the pitch envelope (level 55) |
-| 45 | ACO GUITAR 2 | Aco. Guitar 2 (Pre 71) | KEYS | line 2 +19 st 3/60 | line 2's own DCA / DCW envelopes; the pitch envelope (level 46) |
-| 46 | SEMIACO GTR | Semiaco. Guitar (Pre 72) | KEYS | line 2 +19 st 1/60; vibrato as the LFO | - |
-| 47 | ELEC BASS 1 | Elec. Bass 1 (Pre 76) | BASS | line 2 +0 st 2/60; DCA 5 steps as an ADSR | line 1's second waveform; line 2's second waveform |
-| 48 | ELEC BASS 2 | Elec. Bass 2 (Pre 77) | BASS | line 2 +0 st 4/60 | line 1's second waveform; line 2's second waveform |
+| 45 | ACO GTR 2 | Aco. Guitar 2 (Pre 71) | KEYS | line 2 +19 st 3/60 | line 2's own DCA / DCW envelopes; the pitch envelope (level 46) |
+| 46 | SEMIAC GTR | Semiaco. Guitar (Pre 72) | KEYS | line 2 +19 st 1/60; vibrato as the LFO | - |
+| 47 | ELEC BS 1 | Elec. Bass 1 (Pre 76) | BASS | line 2 +0 st 2/60; DCA 5 steps as an ADSR | line 1's second waveform; line 2's second waveform |
+| 48 | ELEC BS 2 | Elec. Bass 2 (Pre 77) | BASS | line 2 +0 st 4/60 | line 1's second waveform; line 2's second waveform |
 | 49 | SLAP BASS | Slap Bass (Pre 78) | BASS | line 2 +41 st 3/60 | line 1's second waveform; line 2's second waveform; line 2's own DCA / DCW envelopes; the pitch envelope (level 57) |
 | 50 | METAL BASS | Metallic Bass (Pre 79) | BASS | line 2 +7 st 4/60; vibrato as the LFO | the tone's octave +1; line 1's second waveform; line 2's second waveform |
 
