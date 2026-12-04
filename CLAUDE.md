@@ -80,7 +80,8 @@ cd build/v2.0-site && py -3 -m http.server 8000      # then http://localhost:800
   NEXT), 16 effect chips (held lit, latched outlined, KNOB 4's dotted), the rack's knob panel.
 - **Effects** (`perform.c`, G.5): the default FX map on every screen is R16 R32 REV GLCH | LPF HPF BILD DOWN | TAPE FRZ
   GATE PUMP | ECHO RVTH RAND CRSH (REPEAT 1/8, OCT UP/DN, FLANGER, PHASER left it; the map can still place them).
-  GLITCH (a move a 1/16 at AMOUNT %), BUILD (HPF to ~1.2 kHz, reverb to full, up to +2 semitones over a bar; let go at
+  GLITCH (plan 2026-12-03: on the sequencer's grid; AMOUNT bipolar, MID the old low setting, SUBTLE / HARD; a pattern a
+  bar), BUILD (HPF to ~1.2 kHz, reverb to full, up to +2 semitones over a bar; let go at
   the next beat), DOWNLIFTER (an octave down, the LPF closing, over a bar), TRANCE GATE (the scene's 16-bit pattern, 1 ms
   edges), PUMP (a duck a beat, 0 .. -24 dB), RANDOMISE (each part's cutoff and shape offset a 1/16 through `voice.c
   perf_rnd`; RES and ENV have no modulation path), the CRUSH key. Each restores what it changed when let go.
@@ -108,8 +109,9 @@ cd build/v2.0-site && py -3 -m http.server 8000      # then http://localhost:800
     test_name_fit` is the gate; `four_presets.py NAME_MAX`); USER names cap at 10. Golden keys follow the names.
   - **Phase 2 done**: OCT+ held + KNOB 1 is the tempo on every screen (`ui_input.c oct_tempo`, precedence in its
     comment). Device build `2.1-test1` (the plan's "v0.4-test1": v0.4 names were taken in November and 2.0 shipped).
-  - Next: Phase 3 GLITCH (the cause: its own 1/16 counter, rounded and re-measured under external clock, and moves that
-    replay the step before, reversed or its tail), Phase 4 BARS, Phase 5 the SEQ mockup.
+  - **Phase 3 done**: GLITCH on the sequencer's own grid (`seq.c click_tick` clk_blk_*, `perform.c perf_glitch_plan`),
+    AMOUNT bipolar from MID, a pattern a bar; `tests/glitch_test.c`. Device build `2.1-test2`.
+  - Next: Phase 4 BARS (per scene), Phase 5 the SEQ mockup (sign-off before any drawing code).
 
 - **Juno chorus fade fix** (`dsp_chorus.c`, JUNO and JP-Z): the fade bounced every 8 samples, giving faint high tones at
   odd multiples of FS/16 around the note. 66 goldens were re-recorded (b917c32).

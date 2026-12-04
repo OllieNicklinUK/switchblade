@@ -8368,6 +8368,33 @@ static int test_help(void)
  * (t->slide_glide, seq.c) and step 1 as an accent (velocity 127) */
 /* the plan 2026-12-03 Phase 2: OCT+ held + KNOB 1 = the tempo (ui_input.c oct_tempo) */
 static int oct_k1(int32_t n) { int16_t b = song.g[G_BPM]; btn_down(B_OCTUP); frame(); turn(EN_K1, n); return song.g[G_BPM] - b; }
+/* the plan 2026-12-03 Phase 3: GLOBAL's status line shows GLITCH's AMOUNT from its centre (ui_global.c gl_status) */
+static int test_glitch_amount_text(void)
+{
+    static const int32_t A[5] = {50, 48, 30, 0, 85};
+    static const char *const T[5] = {"AMT GLCH MID", "AMT GLCH MID", "AMT GLCH SUBTLE 40", "AMT GLCH SUBTLE 100",
+                                     "AMT GLCH HARD 70"};
+    char s[32];
+    uint16_t col;
+    uint32_t i, ok = 1, oh = perf_held;
+    perf_held = PF_BIT(PF_GLCH);
+    perf_ord[PF_GLCH] = ++perf_seq;
+    ui.hot_t = 40;
+    ui.hot_col = 3;
+    for (i = 0; i < 5u; i++) {
+        perf_amount_set(PF_GLCH, A[i]);
+        ok &= gl_status(s, &col) && str_eq(s, T[i]);
+    }
+    perf_amount_set(PF_PUMP, 37);
+    perf_held = PF_BIT(PF_PUMP);
+    perf_ord[PF_PUMP] = ++perf_seq;
+    ok &= gl_status(s, &col) && str_eq(s, "AMT PUMP 37");
+    perf_held = oh;
+    perf_amt[PF_GLCH] = perf_amt[PF_PUMP] = 0;
+    ui.hot_t = 0;
+    return check("GLOBAL: GLITCH's AMOUNT from its centre (MID, SUBTLE n, HARD n); the others as before", (int)ok);
+}
+
 static int test_oct_tempo(void)
 {
     int bad = 0, ok, d1, d2;
@@ -8689,6 +8716,7 @@ int main(void)
     bad += test_acid_flags();
     bad += test_name_fit();
     bad += test_oct_tempo();
+    bad += test_glitch_amount_text();
 
     printf(bad ? "ui: %d FAILED\n" : "ui: all passed\n", bad);
     return bad ? 1 : 0;

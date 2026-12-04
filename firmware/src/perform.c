@@ -70,6 +70,15 @@ enum { PF_R8, PF_R16, PF_R32, PF_REV, PF_LPF, PF_HPF, PF_TAPE, PF_FRZ, PF_OUP, P
 #define PF_TOP (63 << 8)                      /* filter cutoff index, Q8 (PF_SVF): the LPF's open end */
 #define PF_LOW (14 << 8)                      /* .. the LPF sweep's end, the HPF sweep's (and K1's) top */
 enum { BM_NONE, BM_LOOP, BM_TAPE, BM_FRZ, BM_HARM, BM_GLCH };
+/* GLITCH's moves (perf_glitch_plan / perf_glitch): 1..4 as before the plan 2026-12-03 (the centre's), then the sides' */
+enum { GM_NONE, GM_TREP, GM_REV, GM_ODN, GM_SIL, GM_STUT, GM_RAT, GM_CHOP, GM_TAPE };
+/* the sequencer's 1/16 grid this block (seq.c click_tick; defined there, included after this file) */
+static uint32_t clk_blk_pos, clk_blk_step, clk_blk_adv, clk_bar;
+static uint8_t clk_blk_ok;
+static void perf_glitch_plan(uint32_t n);
+#ifndef GLITCH_HOOK                           /* (tests/glitch_test.c: each move planned, at its tick's offset in the block) */
+#define GLITCH_HOOK(off, step, half, move, len) ((void)0)
+#endif
 #define FL_LEN 356u                           /* FLANGER: its line's frames (8.1 ms: FL_MAX + 2) */
 #define FL_MIN 22u                            /* .. the delay's sweep, samples: 0.5 .. 8 ms */
 #define FL_MAX 353u
@@ -172,8 +181,16 @@ static struct {
     uint32_t bt, dt;                   /* BUILD / DOWNLIFTER: samples since pressed (BUILD: until the beat after let go) */
     uint8_t hdyn;                      /* the shifter (BM_HARM): 0 OCT UP / DN, 1 BUILD, 2 DOWNLIFTER */
     int32_t hs;                        /* .. BUILD / DOWNLIFTER: the shifted share this block, Q15 */
-    uint32_t gj, gP, gbase, glen;      /* GLITCH: the sample in its 1/16, the 1/16's length, the frame it began at, a repeat's */
-    uint8_t gmove;                     /* .. this 1/16's move: 0 none, 1 repeat, 2 reverse, 3 octave down, 4 silence */
+    uint32_t gj, gP, gbase, glen;      /* GLITCH: the sample in its move, the 1/16's length, the frame it began at, its slice */
+    uint8_t gmove, grs;                /* .. the move playing (GM_*), its edges' ramp (SL_RAMP << grs) */
+    uint16_t gw;                       /* .. its share against the live sound, Q15 (32768: all of it) */
+    uint32_t gE;                       /* .. its length, samples */
+    uint32_t gtp, gtv, gtd;            /* .. TAPE: the read position (Q16 samples), the speed (Q16), its fall a sample */
+    uint32_t gcd;                      /* .. samples + 1 until the next grid tick in this block (0: none) */
+    uint8_t gnm, gnrs;                 /* .. the move planned for that tick (GM_NONE: the live sound), its ramp */
+    uint16_t gnw;
+    uint32_t gnE, gnS;
+    uint32_t gfp, gfs, gfb;            /* .. stopped: its own grid (samples into its 1/16, the step of its bar, the bar) */
     int32_t ga, pa;                    /* TRANCE GATE, PUMP: how far down now, Q15 (0: open; zeroed state is idle) */
     int32_t efb;                       /* ECHO THROW: the delay's feedback while held at least this, Q15 (fx.c; 0: THR_FB) */
     uint8_t rnd;                       /* RANDOMISE: offsets set (voice.c perf_rnd) */
@@ -307,12 +324,15 @@ static void perf_buf_start(uint32_t e)
         pf.hinc = e == PF_OUP ? 0u - (1u << 21) : e == PF_ODN ? 1u << 20 : 0u;   /* the delay: -1 / +0.5 sample a sample;
                                                                          * BUILD / DOWNLIFTER: from 0, a block at a time */
         pf.hfb = 0;
-    } else if (e == PF_GLCH) {                  /* GLITCH: recording on, the 1/16s from the transport's grid */
+    } else if (e == PF_GLCH) {                  /* GLITCH: recording on; its moves on the sequencer's grid (perf_glitch_plan) */
         pf.mode = BM_GLCH;
-        pf.gP = pf.P ? pf.P : beat_samples() >> 2;
-        pf.gj = pf.ph % pf.gP;
-        pf.gmove = 0;
+        pf.gP = div_samples(2);
+        pf.gmove = GM_NONE;
+        pf.gcd = 0;
         pf.gbase = 0;
+        pf.gfp = pf.ph % pf.gP;                 /* (stopped: its grid from the transport's last start) */
+        pf.gfs = (pf.ph / pf.gP) & 15u;
+        pf.gfb = pf.ph / pf.gP / 16u;
     } else if (e == PF_FRZ) {
         pf.mode = BM_FRZ;
         pf.gp[0] = 0;
@@ -394,6 +414,8 @@ static __attribute__((noinline)) int perf_begin(uint32_t n)
         pf.ph = 0;
         pf.sync = 0;
     }
+    if (pf.mode == BM_GLCH)                         /* GLITCH: this block's grid tick and its move (the plan 2026-12-03) */
+        perf_glitch_plan(n);
     ph0 = pf.ph % pf.P;                             /* the 1/16 in this block (n: none) */
     bnd = ph0 ? (pf.P - ph0 < n ? pf.P - ph0 : n) : 0u;
     pf.ph += n;
@@ -684,49 +706,205 @@ static __attribute__((noinline)) void perf_harm(int32_t l, int32_t r, int32_t *y
     *yr = r + (r >> 3) + ((sr_ * 45875) >> 15);
 }
 
-/* GLITCH on one sample (noinline: perf_block's loop keeps its layout): recording always; at each 1/16 a move with the
- * chance AMOUNT % (rng): 1 a 1/32 or 1/64 repeat of what came just before, 2 the 1/16 before reversed, 3 the 1/16
- * before an octave down (half speed), 4 a 1/32 of silence; else the live sound. A move's edges cross-fade with the
- * live sound (SL_RAMP). The loop's frames hold half the level, so they are read x2 */
+/* GLITCH (the plan 2026-12-03 Phase 3). AMOUNT is a bipolar knob: 50 (the centre, 48..52) is the sound GLITCH had at
+ * its low settings before (the user's favourite): a move on one 1/16 in five, each of the four moves as before (a 1/32
+ * or 1/64 repeat of what came just before, the 1/16 before reversed, the 1/16 before at half speed, a 1/32 of silence).
+ * Below the centre it gets subtler: fewer moves, then only repeats, the 1/16 repeated over a 1/8, softer edges and
+ * less of it; at 0 only a stutter now and then on the bar's last beat (a fill). Above, harder: more moves (every
+ * 1/16 at 100), ratchets of the 1/16 caught on its own beat (1/32, 1/32T, 1/64), gate chops, a tape stop on the bar's
+ * last 1/16, and from 75 the 1/32s get moves of their own.
+ * In time everywhere: every move starts on a tick of the sequencer's own 1/16 grid (seq.c click_tick: clk_blk_*, the
+ * external clock's too, a tempo change keeping its place) or, stopped, its own from the transport's last start; every
+ * length is a division of that 1/16 (2, 1, 1/2, 1/3, 1/4, 1/8). The choice is a hash of AMOUNT and the step of the
+ * bar: a setting held plays the same pattern every bar, a turn of the knob is another one. A move that would read
+ * further back than the loop holds (below ~41 BPM) is a repeat instead. All of the choosing is here, a block at a
+ * time (noinline); perf_glitch plays it a sample at a time */
+static uint32_t gl_hash(uint32_t s, uint32_t k)
+{
+    s ^= k * 0x9E3779B9u;
+    s ^= s >> 16;
+    s *= 0x85EBCA6Bu;
+    s ^= s >> 13;
+    s *= 0xC2B2AE35u;
+    s ^= s >> 16;
+    return s;
+}
+#define GL_MID 200u                                     /* the centre's chance of a move on a 1/16, per mille */
+static __attribute__((noinline)) void perf_glitch_plan(uint32_t n)
+{
+    uint32_t P = div_samples(2), hp, off = n + 1u, step = 0, half = 0, a, seed, d, t, w[9], sum, k, pick, m, E, S;
+    int32_t x;
+    if (!P)
+        return;
+    hp = P >> 1;
+    if (clk_blk_ok) {                                   /* playing: the sequencer's grid */
+        uint32_t p0 = clk_blk_pos, adv = clk_blk_adv;
+        if (adv && p0 + adv >= P) {
+            off = (uint32_t)((uint64_t)(P - (p0 < P ? p0 : P)) * n / adv);
+            step = (clk_blk_step + 1u) & 15u;
+        } else if (adv && p0 < hp && p0 + adv >= hp) {
+            off = (uint32_t)((uint64_t)(hp - p0) * n / adv);
+            step = clk_blk_step;
+            half = 1;
+        }
+    } else {                                            /* stopped: its own, a 1/16 at the tempo */
+        if (pf.gfp >= P)
+            pf.gfp = 0;
+        if (pf.gfp + n >= P) {
+            off = P - pf.gfp;
+            pf.gfs = (pf.gfs + 1u) & 15u;
+            pf.gfb += !pf.gfs;
+            step = pf.gfs;
+            pf.gfp = pf.gfp + n - P;
+        } else {
+            if (pf.gfp < hp && pf.gfp + n >= hp) {
+                off = hp - pf.gfp;
+                step = pf.gfs;
+                half = 1;
+            }
+            pf.gfp += n;
+        }
+    }
+    if (off > n)                                        /* (n: a tick on the next block's first sample; the countdown runs into it) */
+        return;
+    pf.gP = P;
+    pf.gcd = off + 1u;
+    pf.gnm = GM_NONE;
+    if (pf.gmove != GM_NONE && pf.gj + off + CTL < pf.gE) {   /* a move still playing over this tick (a 1/8): it goes on */
+        pf.gcd = 0;
+        return;
+    }
+    a = perf_amount(PF_GLCH);
+    x = a > 52u ? ((int32_t)a - 50) * 2 : a < 48u ? -(50 - (int32_t)a) * 2 : 0;   /* -100 .. 100, 0 the centre */
+    t = (uint32_t)(x < 0 ? -x : x);                     /* how far from the centre, 0..100 */
+    seed = a * 2654435761u + 0x5BD1E995u;
+    k = step * 2u + half;
+    /* the chance of a move here, per mille */
+    if (x < 0) {
+        d = GL_MID * (100u - t) * (100u - t) / 10000u;
+        if (!half && step >= 12u && ((clk_blk_ok ? clk_bar : pf.gfb) & 3u) == 3u)   /* the fill: the last beat of a */
+            d += step >= 14u ? 10u * t : 3u * t;        /* 4-bar phrase (its last 1/8 at 0 for sure) */
+    } else
+        d = GL_MID + (1000u - GL_MID) * t / 100u;
+    if (half)                                           /* the 1/32s between: from 75 up */
+        d = x > 50 ? d * (uint32_t)(x - 50) / 50u : 0u;
+    if (gl_hash(seed, k * 4u) % 1000u >= d)
+        return;
+    /* which move: weights by side (the centre's four, 25 each) */
+    w[GM_NONE] = 0;
+    w[GM_TREP] = x <= 0 ? 25u : 25u * (100u - t) / 100u;
+    w[GM_REV] = x < 0 ? 25u * (100u - t) / 100u : 25u - 10u * t / 100u;
+    w[GM_ODN] = x < 0 ? 25u * (100u - t) / 100u : 25u - 12u * t / 100u;
+    w[GM_SIL] = 25u * (100u - t) / 100u;
+    w[GM_STUT] = x < 0 ? 25u * t / 100u + (t > 90u ? 50u : 0u) : 0u;
+    w[GM_RAT] = x > 0 ? 60u * t / 100u : 0u;
+    w[GM_CHOP] = x > 0 ? 30u * t / 100u : 0u;
+    w[GM_TAPE] = x > 0 && step == 15u && !half ? 60u * t / 100u : 0u;
+    if (half)                                           /* a 1/32's move: a ratchet or a chop of it */
+        w[GM_TREP] = w[GM_REV] = w[GM_ODN] = w[GM_SIL] = w[GM_STUT] = w[GM_TAPE] = 0, w[GM_RAT] += 10u, w[GM_CHOP] += 5u;
+    for (sum = 0, m = 1; m <= GM_TAPE; m++)
+        sum += w[m];
+    if (!sum)
+        return;
+    pick = gl_hash(seed, k * 4u + 1u) % sum;
+    for (m = 1; m < GM_TAPE && pick >= w[m]; m++)
+        pick -= w[m];
+    if (P >= 2u * PB_FRAMES - 64u && (m == GM_REV || m == GM_ODN || m == GM_TAPE || m == GM_STUT))
+        m = GM_TREP;                                    /* (it would read back further than the loop holds) */
+    if (m == GM_STUT && (step & 1u))                    /* (a 1/8 on the 1/8s: never over the bar's end) */
+        m = GM_TREP;
+    E = half || (x > 50 && gl_hash(seed, k * 4u + 3u) % 50u < (uint32_t)(x - 50)) ? hp : P;   /* (from 75: half-length, the
+                                                                                         * 1/32 after it a move of its own) */
+    k = gl_hash(seed, k * 4u + 2u);
+    S = P;
+    switch (m) {
+    case GM_TREP: S = x < 0 || (k & 1u) ? hp : P >> 2; break;   /* (before: a 1/32 or a 1/64, by chance) */
+    case GM_STUT: E = 2u * P; S = P; break;             /* the 1/16 caught, then again: a 1/8 */
+    case GM_RAT: S = E == hp ? (k & 1u ? P >> 2 : P >> 3) : t >= 50u && k % 3u == 2u ? P / 3u : (k & 1u) ? hp : P >> 2; break;
+    case GM_CHOP: S = k & 1u ? P >> 2 : P >> 3; break;
+    default: break;
+    }
+    pf.gnm = (uint8_t)m;
+    pf.gnE = E;
+    pf.gnS = S ? S : 1u;
+    pf.gnw = (uint16_t)(x < 0 ? 32768u - 13107u * t / 100u : 32768u);   /* (subtle at 0: 0.6 of it) */
+    pf.gnrs = (uint8_t)(x < 0 ? (t > 50u ? 2u : 1u) : 0u);
+    GLITCH_HOOK(off, step, half, m, E);
+}
+
+/* GLITCH on one sample (noinline: perf_block's loop keeps its layout): recording always; at a grid tick the move
+ * perf_glitch_plan chose for it (none: the live sound). Its edges cross-fade with the live sound (SL_RAMP, longer on the
+ * subtle side). The loop's frames hold half the level, so they are read x2 */
 static __attribute__((noinline)) void perf_glitch(int32_t l, int32_t r, int32_t *yl, int32_t *yr)
 {
-    uint32_t j = pf.gj, P = pf.gP, f, e;
+    uint32_t j, P, f = 0, e, E, S, rd = 1;
     int32_t a, b;
     const int16_t *q;
     pf.wr = pb_rec(pf.wr, l, r);
     *yl = l;
     *yr = r;
-    if (j >= P) {                                   /* a new 1/16 */
-        uint32_t rn = rng();
-        pf.gj = j = 0;
-        pf.gP = P = pf.P;
+    if (pf.gcd && !--pf.gcd) {                      /* a grid tick: its move begins */
+        pf.gmove = pf.wr > pf.gP ? pf.gnm : GM_NONE;    /* (a loop too young to read back from: the live sound) */
+        pf.gE = pf.gnE;
+        pf.glen = pf.gnS;
+        pf.gw = pf.gnw;
+        pf.grs = pf.gnrs;
+        pf.gj = 0;
         pf.gbase = pf.wr;
-        pf.gmove = 0;
-        if (pf.wr > P && P < 2u * PB_FRAMES - 64u && ((rn & 0xFFFFu) * 100u >> 16) < perf_amount(PF_GLCH)) {
-            pf.gmove = (uint8_t)(1u + ((rn >> 16) & 3u));
-            pf.glen = (rn >> 20) & 1u ? P >> 1 : P >> 2;   /* (a repeat: a 1/32 or a 1/64) */
-        }
+        pf.gtp = 0;
+        pf.gtv = 65536u;
+        pf.gtd = 65536u / (pf.gnE ? pf.gnE : 1u);
     }
-    pf.gj = j + 1u;
-    if (!pf.gmove)
+    if (pf.gmove == GM_NONE)
         return;
-    if (pf.gmove == 4u) {                           /* a 1/32 of silence */
-        a = b = 0;
-        if (j >= P >> 1) {
-            a = l;
-            b = r;
-        }
-    } else {
-        f = pf.gmove == 1u ? pf.gbase - (pf.glen >> 1) + ((j % pf.glen) >> 1) :
-            pf.gmove == 2u ? pf.gbase - 1u - (j >> 1) : pf.gbase - (P >> 1) + (j >> 2);
+    j = pf.gj++;
+    E = pf.gE;
+    if (j >= E) {
+        pf.gmove = GM_NONE;
+        return;
+    }
+    P = pf.gP;
+    S = pf.glen;
+    a = l;
+    b = r;
+    switch (pf.gmove) {
+    case GM_TREP: f = pf.gbase - (S >> 1) + ((j % S) >> 1); break;   /* what came just before, again and again */
+    case GM_REV: f = pf.gbase - 1u - (j >> 1); break;               /* the 1/16 before, backwards */
+    case GM_ODN: f = pf.gbase - (P >> 1) + (j >> 2); break;         /* the 1/16 before, at half speed */
+    case GM_SIL:                                                    /* a 1/32 of silence */
+        if (j < P >> 1)
+            a = b = 0;
+        rd = 0;
+        break;
+    case GM_STUT:                                   /* the slice from the tick (live while it is caught), then again */
+    case GM_RAT:
+        rd = j >= S;
+        f = pf.gbase + ((j % S) >> 1);
+        break;
+    case GM_CHOP:                                   /* every other slice silent (the first, on the beat, sounds) */
+        if ((j / S) & 1u)
+            a = b = 0;
+        rd = 0;
+        break;
+    default:                                        /* GM_TAPE: from the tick, slowing to a stop over the 1/16 */
+        f = pf.gbase + (pf.gtp >> 17);
+        pf.gtp += pf.gtv;
+        pf.gtv = pf.gtv > pf.gtd ? pf.gtv - pf.gtd : 0u;
+        break;
+    }
+    if (rd) {
         q = &sl_buf[0][0] + 2u * (f & (PB_FRAMES - 1u));
         a = q[0] << 1;
         b = q[1] << 1;
     }
-    e = j < P - 1u - j ? j : P - 1u - j;            /* the edges: from and back to the live sound */
-    if (e < (uint32_t)SL_RAMP) {
-        a = l + (((a - l) * (int32_t)e) >> SL_RAMP_LOG2);
-        b = r + (((b - r) * (int32_t)e) >> SL_RAMP_LOG2);
+    e = j < E - 1u - j ? j : E - 1u - j;            /* the edges: from and back to the live sound */
+    if (e < ((uint32_t)SL_RAMP << pf.grs)) {
+        a = l + (((a - l) * (int32_t)e) >> (SL_RAMP_LOG2 + pf.grs));
+        b = r + (((b - r) * (int32_t)e) >> (SL_RAMP_LOG2 + pf.grs));
+    }
+    if (pf.gw != 32768u) {                          /* the subtle side: less of it */
+        a = pf_mix(l, a, pf.gw);
+        b = pf_mix(r, b, pf.gw);
     }
     *yl = a;
     *yr = b;

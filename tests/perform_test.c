@@ -1689,11 +1689,15 @@ static int test_g5(void)
         bad += check("G.5 PUMP: -12 dB (AMOUNT 50) 10 ms into a beat, back near unity at its end",
                      duck > 1800 && duck < 3000 && end > 7600);
     }
-    {   /* GLITCH at AMOUNT 0: the live sound, bit for bit (it records, never moves) */
+    {   /* GLITCH at AMOUNT 0 (the plan 2026-12-03: the subtle end): the bar's first three beats live, bit for bit (only
+         * the last beat may get a fill) */
         ev_t ev[] = {{0, PF_GLCH + 1}};
+        uint32_t b, ok = 1;
         perf_amount_set(PF_GLCH, 0);
-        run(120, 1, ev, 1, 2u * 16u * P16);
-        bad += check("G.5 GLITCH: AMOUNT 0 plays the live sound bit for bit", same(0, 2u * 16u * P16));
+        run(120, 1, ev, 1, 3u * 16u * P16);            /* (3 bars: the test signal holds 6 s) */
+        for (b = 0; b < 3u; b++)
+            ok &= same(b * 16u * P16, b * 16u * P16 + 12u * P16);
+        bad += check("G.5 GLITCH: AMOUNT 0 (subtle end): the first three beats of each bar live, bit for bit", ok);
         perf_amt[PF_GLCH] = 0;
     }
     {   /* RANDOMISE: offsets while held (some part's non-zero), none after */

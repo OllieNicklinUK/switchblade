@@ -55,6 +55,16 @@ static int gl_status(char *s, uint16_t *col)
         }
         str_cpy(s + 4, GL_CHIP[e], 20);
         str_cpy(s + str_len(s), " ", 24 - str_len(s));
+        if (e == PF_GLCH) {                             /* GLITCH (the plan 2026-12-03): from the centre, MID (48..52) */
+            int32_t a = (int32_t)perf_amount(e);
+            if (a >= 48 && a <= 52) {
+                str_cpy(s + str_len(s), "MID", 24 - str_len(s));
+                return 1;
+            }
+            str_cpy(s + str_len(s), a < 48 ? "SUBTLE " : "HARD ", 24 - str_len(s));
+            fmt_int(s + str_len(s), a < 48 ? (50 - a) * 2 : (a - 50) * 2);
+            return 1;
+        }
         fmt_int(s + str_len(s), (int32_t)perf_amount(e));
         return 1;
     }
@@ -225,6 +235,8 @@ static void gl_knobs(void)
     a[3] = rk_angle(e < PF_NFX ? (int32_t)perf_amount(e) : 0, 0, 100);
     lo[0] = lo[2] = lo[3] = 225;
     lo[1] = rk_angle(0, -100, 100);
+    if (e == PF_GLCH)                                   /* (GLITCH's AMOUNT is bipolar: its arc from the centre) */
+        lo[3] = rk_angle(50, 0, 100);
     sig = 0x4B47u + ux.gen * 7u + rk_eng(TSEL) * 131u + (ui.hot_t ? ui.hot_col + 1u : 0u) * 7919u;
     for (k = 0; k < 4u; k++)
         sig = sig * 2654435761u + (uint32_t)a[k];

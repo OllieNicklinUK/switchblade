@@ -170,3 +170,18 @@ Install `build/2.1-test1-site` as in step 1. Your projects and scenes from 2.0 l
       MOMENTARY's. With a step held on STEP: KNOB 1 locks the step.
 - [ ] GLO + SELECT still sets the tempo too.
 - [ ] With MENU > CLOCK on external MIDI clock: OCT+ + KNOB 1 shows TEMPO: CLK IS EXT and changes nothing.
+
+## 8. Build 2.1-test2 (plan 2026-12-03, Phase 3: GLITCH)
+
+Install `build/2.1-test2-site` as in step 1. Open GLOBAL, start a beat (the Syntakt's clock as well as the FM-1's own),
+latch GLITCH (its white key) and turn KNOB 4 (AMOUNT). The status line shows MID, SUBTLE n or HARD n.
+
+- [ ] **MID** (KNOB 4 at 12 o'clock, where it starts): does it sound like the GLITCH you liked at its low settings?
+      Too busy or too sparse? (The rate is one 1/16 in five: say more or less.)
+- [ ] **Turn right to HARD 100**: more and more cut up, ratchets and chops, but the kick and snare stay on the beat
+      all the way. Nothing should drift.
+- [ ] **Turn left to SUBTLE 100**: quieter and rarer, until only a stutter on the last 1/8 of every 4th bar is left.
+- [ ] Hold any setting: the same pattern every bar. Nudge the knob: a new pattern.
+- [ ] On the Syntakt's clock (MENU > CLOCK external), at 120 and at a fast tempo (~170): still on the beat.
+- [ ] Change the tempo while it plays (OCT+ + KNOB 1): it stays on the steps.
+- [ ] Let GLITCH go: the sound back at once, no click.

@@ -338,6 +338,7 @@ static volatile uint32_t beat_pos, beat_n;      /* samples into the beat, the be
  * never counts in (its Start starts). STOP (seq_stop) cancels it. */
 #define CLK_START 0xFFFFFFFFu
 static uint32_t clk_pos = CLK_START, clk_step;  /* samples into the 1/16 step, the step of the bar (0..15) */
+static uint32_t clk_bar;                        /* bars since the transport started (GLITCH's 4-bar phrase, perform.c) */
 static volatile uint8_t cin_left, cin_total;    /* the count-in's beats still to come (0: none), of how many */
 static volatile uint32_t cin_pos;               /* samples into its beat playing */
 static uint8_t cin_flush;                       /* the count-in ended in this block: record what was kept */
@@ -1290,19 +1291,33 @@ static __attribute__((noinline)) void cin_record(void)
         cin_n[i] = 0;
     }
 }
+/* the 1/16 grid as the sequencer counts it, for GLITCH (perform.c perf_glitch_plan, the plan 2026-12-03 Phase 3): this
+ * block's start (samples into its 1/16, the step of the bar) and the sequencer samples it advanced by (the external
+ * clock's: 0 while no pulse came); clk_blk_ok 0 = no grid this block (stopped, or before the first) */
+static uint32_t clk_blk_pos, clk_blk_step, clk_blk_adv;
+static uint8_t clk_blk_ok;
 /* the metronome's beat: adv samples on while the transport runs (click.c sounds it in this block) */
 static void click_tick(uint32_t adv)
 {
     uint32_t p = div_samples(2), beat = 0;
+    clk_blk_ok = 1;
+    clk_blk_adv = adv;
     if (clk_pos == CLK_START) {
         clk_pos = 0;
         clk_step = 0;
+        clk_bar = 0;
+        clk_blk_pos = p;                            /* (step 15 at its end: step 0 starts at this block's first sample) */
+        clk_blk_step = 15;
+        clk_blk_adv = p;
         beat = 2;
     } else {
+        clk_blk_pos = clk_pos;
+        clk_blk_step = clk_step;
         clk_pos += adv;
         while (clk_pos >= p) {                      /* (as seq_tick: the remainder kept) */
             clk_pos -= p;
             clk_step = (clk_step + 1u) & 15u;
+            clk_bar += !clk_step;
             if (!(clk_step & 3u))
                 beat = clk_step ? 1u : 2u;
         }
@@ -1327,6 +1342,7 @@ static void events_block(uint32_t n)
 {
     uint32_t i, pr, seq_n = n;
     uint32_t clock_mode = (uint32_t)song.g[G_CLOCK];
+    clk_blk_ok = 0;                                   /* (click_tick sets it while the transport runs) */
     if (midi_clock.mode != clock_mode) {
         seq_stop();
         memset(&midi_clock, 0, sizeof midi_clock);
