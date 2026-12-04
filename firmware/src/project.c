@@ -518,6 +518,7 @@ static int project_restore_runtime(const project_t *input)
         pat_sig[k] = ~steps_sig(t);                     /* a project's steps are the user's */
     }
     undo_depth--;
+    bars_from_tracks();                                 /* (ui.c BARS: the project's, from its parts' LENs) */
     sync_reload = 1;
     ui.force = 1;
     ui_message("LOADED");

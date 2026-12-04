@@ -1141,6 +1141,19 @@ static void draw_columns(void)
     for (c = 0; c < 4u; c++) {
         int16_t *vp;
         const param_desc_t *d = page_desc(cur_page(), c, &vp);
+        if (cur_page()->graph == GR_STEPS && c == 0u) {  /* PATTERN's KNOB 1: BARS (ui.c, the plan 2026-12-03), dim where */
+            const track_t *t = TSEL;                     /* this part plays fewer (its DIV); a LEN that is no whole */
+            uint32_t b = bars_of(t);                     /* number of bars: its steps ("12 ST"), dim */
+            if (!b) {
+                fmt_int(val, t->p[P_SLEN]);
+                draw_column(0, "BARS", val, "ST", T_DIM, -1, ICON_STEPS);
+            } else {
+                fmt_int(val, ui_bars);
+                draw_column(0, "BARS", val, "", b == ui_bars && !bars_short(t) ? VAL(0u) : T_DIM, (int32_t)ui_bars * 250,
+                            ICON_STEPS);
+            }
+            continue;
+        }
         if (cur_page()->graph == GR_SLOTS && c == 1u) {   /* PROJECT: ERASE (1.5.5, #199) */
             draw_act_column(1, "ERASE", graph_project_used((uint32_t)song.g[G_SLOT] - 1u) ? T_THEME : T_DIM, ICON_AUTO);
             continue;

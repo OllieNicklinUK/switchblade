@@ -1142,6 +1142,76 @@ static void track_defaults_steps(track_t *t)
         step_clear(&t->step[i]);
 }
 
+/* BARS (the plan 2026-12-03 Phase 4, the user's choices): the scene's length in bars, 1..4 (4 at power-on), the PATTERN
+ * layer's KNOB 1 in place of LEN (LEN left the UI). All four parts share it: each part's LEN is BARS bars at its own DIV
+ * (bars_len), at most NSTEP steps; where BARS does not fit (1/32 and 16T past 2 bars) the part plays the most that does
+ * and the layer shows BARS dim. Lengthening copies what the part had over the new steps when they are all empty (bar 1
+ * repeated: a 1-bar loop made 4 still plays); shortening keeps the steps past the end (as LEN did). A part's LEN is not
+ * stored apart: projects and scenes keep their parts' LENs as ever (nothing in their format changed), and ui_bars is
+ * worked out from them on a load (bars_from_tracks: the longest whole number of bars; a LEN that is not one, an older
+ * project's 12, plays as it was until BARS is turned). The steps a part plays in each bar are its DIV's */
+static uint8_t ui_bars = 4;
+/* the steps of b bars (4/4) at DIV div (params.c N_DIV: 1/4 1/8 1/16 1/32 8T 16T 1/2 1/1 2BAR 4BAR); 0 = not whole */
+static uint32_t bars_len(uint32_t div, uint32_t b)
+{
+    static const uint8_t SPB4[10] = {16, 32, 64, 128, 48, 96, 8, 4, 2, 1};   /* steps in 4 bars */
+    uint32_t s = (uint32_t)SPB4[div % 10u] * b;
+    return s % 4u ? 0u : s / 4u;
+}
+/* the LEN for b bars at div: b if it fits NSTEP, else the most bars below it that do, else the fewest above */
+static uint32_t bars_fit_len(uint32_t div, uint32_t b)
+{
+    uint32_t k, l;
+    for (k = b; k >= 1u; k--)
+        if ((l = bars_len(div, k)) != 0u && l <= NSTEP)
+            return l;
+    for (k = b + 1u; k <= 4u; k++)
+        if ((l = bars_len(div, k)) != 0u && l <= NSTEP)
+            return l;
+    return 1u;
+}
+/* the bars a part's LEN makes at its DIV, 0 = not a whole number of them (1..4) */
+static uint32_t bars_of(const track_t *t)
+{
+    uint32_t b;
+    for (b = 1u; b <= 4u; b++)
+        if (bars_len((uint32_t)t->p[P_SDIV], b) == (uint32_t)t->p[P_SLEN])
+            return b;
+    return 0u;
+}
+/* 1 = BARS does not fit part t's DIV (it plays fewer: the layer's value dim) */
+static int bars_short(const track_t *t)
+{
+    uint32_t l = bars_len((uint32_t)t->p[P_SDIV], ui_bars);
+    return !l || l > NSTEP;
+}
+static int step_blank(const step_t *s) { return !s->n && s->time == ST_REST; }
+/* part t to b bars: its LEN, and over new steps that are all empty its old loop again. Returns the steps it filled */
+static uint64_t bars_fit(track_t *t, uint32_t b)
+{
+    uint32_t old = (uint32_t)clamp(t->p[P_SLEN], 1, NSTEP), nl = bars_fit_len((uint32_t)t->p[P_SDIV], b), i;
+    uint64_t f = 0;
+    int empty = 1;
+    for (i = old; i < nl; i++)
+        empty &= step_blank(&t->step[i]);
+    if (nl > old && empty)
+        for (i = old; i < nl; i++) {
+            t->step[i] = t->step[i % old];
+            f |= (uint64_t)1 << i;
+        }
+    t->p[P_SLEN] = (int16_t)nl;
+    return f;
+}
+/* BARS from the parts (a project or scene loaded): the longest whole number of bars, 4 if none is one */
+static void bars_from_tracks(void)
+{
+    uint32_t k, b, m = 0;
+    for (k = 0; k < NTRK; k++)
+        if ((b = bars_of(&trk[k])) > m)
+            m = b;
+    ui_bars = (uint8_t)(m ? m : 4u);
+}
+
 /* SAVE > PHRASES: the factory patterns (PATTERNS[], "01".."09"), then the used user presets that hold
  * one ("U07"): list index n. Loading one replaces the track's steps 1..16 (the rest cleared) and LEN;
  * a user preset's pattern brings its stored LEN (at most 16), DIV, SWING and GATE too. The notes are
@@ -1170,6 +1240,8 @@ static void pat_load(track_t *t, uint32_t n)
         load_pat16(t, PATTERNS[n].note, PATTERNS[n].flags);
     else
         up_pat_load(t, up_pat_nth(n - NPATTERNS));
+    if (bars_of(t))                                 /* BARS: a whole bar (all of them are) to the scene's bars, */
+        (void)bars_fit(t, ui_bars);                 /* repeated; a user preset's 12 steps stay 12 */
     pat_sig[trk_index(t)] = steps_sig(t);
     pat_last[trk_index(t)] = (uint8_t)(n + 1u);
     pat_from[trk_index(t)] = 0;                     /* (a phrase: no PROJECT slot) */

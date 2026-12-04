@@ -93,6 +93,9 @@ static struct {
     uint8_t fxk;                       /* FX: the white key pressed last in the layer (+ 1; 0 none): PRESETS assigns it */
     int16_t v[9];                      /* the values when it opened: GLO mutes, levels, BPM; SCL ROOT..TRN, CHRD VOIC;
                                         * SEQ LEN DIV SWING GATE; REC the settings (ui_rec_prefs) */
+    uint8_t bars0;                     /* SEQ: BARS when it opened (ui.c ui_bars), each part's LEN then, the steps */
+    int16_t len0[NTRK];                /* its KNOB 1 filled with a copy since (OCT- clears them again) */
+    uint64_t bfill[NTRK];
     uint32_t solo;                     /* GLO: the keys held that solo */
     uint32_t fill;                     /* GLO: the keys held that FILL (E4; 1.5.5) */
     uint32_t tap[4];                   /* GLO TAP: the last taps (fm1_ms) */
@@ -240,6 +243,13 @@ static void layer_opened(uint32_t l)
     if (l == LAYER_SEQ || l == LAYER_REC) {             /* the track as it is now (OCT-) */
         memcpy(tl_open.step, TSEL->step, sizeof tl_open.step);
         motion_snapshot_track(TSEL, &tl_open.mo);
+    }
+    if (l == LAYER_SEQ) {                               /* BARS: every part's LEN (KNOB 1 sets them all) */
+        lys.bars0 = ui_bars;
+        for (k = 0; k < NTRK; k++) {
+            lys.len0[k] = trk[k].p[P_SLEN];
+            lys.bfill[k] = 0;
+        }
     }
     for (k = 0; k < 4u; k++)
         if (l == LAYER_SEQ) {
@@ -624,6 +634,30 @@ static void layer_knob(uint32_t k, int32_t s)
             rec_set(k, (uint32_t)clamp((int32_t)rp_get(RL_F[k]) + s, 0, 2));
     } else if (l == LAYER_SEQ && eu.on) {               /* EUCLID: HITS STEPS ROT (KNOB 4: none) */
         eu_knob(TSEL, k, s);
+    } else if (l == LAYER_SEQ && k == 0u) {             /* BARS (the plan 2026-12-03 Phase 4): every part, a detent a bar */
+        uint32_t b = (uint32_t)clamp((int32_t)ui_bars + (s > 0 ? 1 : -1), 1, 4), i;
+        if (chain_busy()) {
+            ui_message("STOP TO EDIT");
+            return;
+        }
+        if (b != ui_bars) {
+            ui_bars = (uint8_t)b;
+            for (i = 0; i < NTRK; i++)
+                lys.bfill[i] |= bars_fit(&trk[i], b);
+            ui.force = 1;
+        }
+    } else if (l == LAYER_SEQ && k == 1u) {             /* DIV: as ever; a part in whole bars keeps BARS at the new DIV */
+        int fit = bars_of(TSEL) != 0u;
+        uint8_t h = ui.home, pg = ui.page;
+        ui.home = 0;
+        ui.page = (uint8_t)page_first(LAYERS[l].fam);
+        page_over = ly_page(l);
+        edit_param(k, s);
+        page_over = 0;
+        ui.home = h;
+        ui.page = pg;
+        if (fit)
+            lys.bfill[song.sel] |= bars_fit(TSEL, ui_bars);
     } else if (l) {                                     /* the page's knobs, wherever the page is */
         uint8_t h = ui.home, pg = ui.page;
         ui.home = 0;
@@ -701,6 +735,15 @@ static uint32_t layer_oct(uint32_t pressed, uint32_t oct)
                     ui_rec_prefs = (uint8_t)lys.v[0];
                     rp_apply();
                 } else {
+                    uint32_t j;
+                    for (k = 0; k < NTRK; k++) {        /* BARS: every part's LEN, the copies KNOB 1 made gone */
+                        for (j = 0; j < NSTEP; j++)
+                            if ((lys.bfill[k] >> j) & 1u)
+                                step_clear(&trk[k].step[j]);
+                        trk[k].p[P_SLEN] = lys.len0[k];
+                        lys.bfill[k] = 0;
+                    }
+                    ui_bars = lys.bars0;
                     for (k = 0; k < 4u; k++)
                         t->p[P_SLEN + k] = lys.v[k];
                 }

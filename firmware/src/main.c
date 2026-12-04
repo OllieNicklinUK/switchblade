@@ -112,6 +112,8 @@ static void felucca_init(void)
         track_defaults_steps(t);              /* (a sound load never touches them) */
         if (TRK_DEF[i][2])
             load_pat16(t, PATTERNS[TRK_DEF[i][2] - 1u].note, PATTERNS[TRK_DEF[i][2] - 1u].flags);
+        ui_bars = 4;                          /* BARS (the plan 2026-12-03): 4 at power-on, the default pattern four times */
+        (void)bars_fit(t, ui_bars);
         pat_sig[i] = steps_sig(t);            /* a default pattern, not the user's */
         pat_last[i] = TRK_DEF[i][2];
     }

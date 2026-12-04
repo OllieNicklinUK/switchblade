@@ -111,7 +111,9 @@ cd build/v2.0-site && py -3 -m http.server 8000      # then http://localhost:800
     comment). Device build `2.1-test1` (the plan's "v0.4-test1": v0.4 names were taken in November and 2.0 shipped).
   - **Phase 3 done**: GLITCH on the sequencer's own grid (`seq.c click_tick` clk_blk_*, `perform.c perf_glitch_plan`),
     AMOUNT bipolar from MID, a pattern a bar; `tests/glitch_test.c`. Device build `2.1-test2`.
-  - Next: Phase 4 BARS (per scene), Phase 5 the SEQ mockup (sign-off before any drawing code).
+  - **Phase 4 done**: BARS 1..4 per scene (`ui.c ui_bars`, `bars_fit`; the PATTERN layer's KNOB 1, LEN out of the UI),
+    worked out from the parts' LENs on a load (no format change); a bar copied over new empty bars. Build `2.1-test3`.
+  - Next: Phase 5 the SEQ mockup (three concepts at 240x240; the user signs one off before any drawing code).
 
 - **Juno chorus fade fix** (`dsp_chorus.c`, JUNO and JP-Z): the fade bounced every 8 samples, giving faint high tones at
   odd multiples of FS/16 around the note. 66 goldens were re-recorded (b917c32).

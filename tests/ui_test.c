@@ -206,6 +206,8 @@ static void ui_power_on(void)
         track_defaults_steps(t);
         if (TRK_DEF[i][2])
             load_pat16(t, PATTERNS[TRK_DEF[i][2] - 1u].note, PATTERNS[TRK_DEF[i][2] - 1u].flags);
+        ui_bars = 4;                              /* (BARS: 4 at power-on, the default pattern four times) */
+        (void)bars_fit(t, ui_bars);
         pat_sig[i] = steps_sig(t);
         pat_last[i] = TRK_DEF[i][2];
     }
@@ -352,15 +354,17 @@ static int auto_pick(uint32_t c)
     ui.ev_row = (uint16_t)r;
     return 1;
 }
-static int steps_are(const track_t *t, uint32_t n)  /* steps 1..16 = PATTERNS[n], 17..64 empty, LEN 16 */
+/* steps = PATTERNS[n] (16) again and again over the scene's BARS at the part's DIV (ui.c bars_fit, the plan 2026-12-03),
+ * the rest empty; LEN those bars */
+static int steps_are(const track_t *t, uint32_t n)
 {
-    uint32_t i;
+    uint32_t i, len = bars_fit_len((uint32_t)t->p[P_SDIV], ui_bars);
     for (i = 0; i < NSTEP; i++) {
-        uint8_t want = i < 16u ? PATTERNS[n].note[i] : 0u;
+        uint8_t want = i < len ? PATTERNS[n].note[i % 16u] : 0u;
         if (t->step[i].note[0] != want || t->step[i].n != (want ? 1u : 0u))
             return 0;
     }
-    return t->p[P_SLEN] == 16;
+    return t->p[P_SLEN] == (int16_t)len;
 }
 /* the sound of a track: engine, preset and the parameters that are not the track's own (param_kept) */
 static int same_sound(const track_t *a, const track_t *b)
@@ -527,8 +531,9 @@ static int test_patterns(void)
     track_defaults_steps(t);
     turn(EN_K1, 20);                              /* (to the end of the list) */
     press(B_OCTUP);
-    bad += check("LOAD U06: its 16 steps, LEN 16 (at most), DIV and SWING", msg_is("LOADED U06 UPAT") && t->step[0].note[0] == 40 &&
-                 t->step[3].note[0] == 43 && !t->step[30].n && t->p[P_SLEN] == 16 && t->p[P_SDIV] == 2 && t->p[P_SSWING] == 40);
+    bad += check("LOAD U06: its 16 steps over the scene's BARS (16 a bar at its 1/16), DIV and SWING", msg_is("LOADED U06 UPAT") &&
+                 t->step[0].note[0] == 40 && t->step[3].note[0] == 43 && t->step[16].note[0] == 40 &&
+                 t->p[P_SLEN] == (int16_t)(16u * ui_bars) && t->p[P_SDIV] == 2 && t->p[P_SSWING] == 40);
     /* a project's steps count as the user's */
     project_save(2);
     project_load(2);
@@ -6222,16 +6227,20 @@ static int test_seq_tools(void)
     oct_back();
     ok = !memcmp(TSEL->step, ref, sizeof ref) && tl_lock_at(3) && TSEL->p[P_SLEN] == 8 && msg_is("SEQUENCE PUT BACK") &&
          ui.layer == LAYER_SEQ && song.octave == 0;
-    turn(EN_K1, -2);
-    ok &= TSEL->p[P_SLEN] == 6;                         /* KNOB 1: LEN (the PATTERN page's four) */
-    oct_back();
-    ok &= TSEL->p[P_SLEN] == 8;
+    {
+        uint32_t b0 = ui_bars;                          /* (what the last load made it) */
+        turn(EN_K1, b0 > 1u ? -2 : 2);                  /* KNOB 1: BARS (the plan 2026-12-03: LEN left the UI) */
+        ok &= ui_bars == (b0 > 1u ? b0 - 1u : b0 + 1u) &&
+              TSEL->p[P_SLEN] == (int16_t)bars_fit_len((uint32_t)TSEL->p[P_SDIV], ui_bars);
+        oct_back();
+        ok &= TSEL->p[P_SLEN] == 8 && ui_bars == b0;
+    }
     btn_up(B_SEQ); frame();
     hold(B_SAVE);                                       /* (OCT-'s put back is one undo too: the tools again) */
     ok &= TSEL->step[0].time == ST_REST;
     hold(B_SAVE);
     ok &= !memcmp(TSEL->step, ref, sizeof ref);
-    bad += check("  OCT-: the track as the layer opened (steps, locks, LEN); KNOB 1..4 LEN DIV SWING GATE", ok);
+    bad += check("  OCT-: the track as the layer opened (steps, locks, LEN, BARS); KNOB 1..4 BARS DIV SWING GATE", ok);
 
     /* RANDOM / COOK on a melodic track (fixed seeds): the rhythm stays, the notes in the scale, near the middle */
     ok = okc = 1;
@@ -8368,6 +8377,107 @@ static int test_help(void)
  * (t->slide_glide, seq.c) and step 1 as an accent (velocity 127) */
 /* the plan 2026-12-03 Phase 2: OCT+ held + KNOB 1 = the tempo (ui_input.c oct_tempo) */
 static int oct_k1(int32_t n) { int16_t b = song.g[G_BPM]; btn_down(B_OCTUP); frame(); turn(EN_K1, n); return song.g[G_BPM] - b; }
+/* the plan 2026-12-03 Phase 4: BARS (ui.c ui_bars, bars_fit; the PATTERN layer's KNOB 1) */
+static int test_bars(void)
+{
+    static const uint8_t WANT[10][4] = {{4, 8, 12, 16}, {8, 16, 24, 32}, {16, 32, 48, 64}, {32, 64, 64, 64},
+                                        {12, 24, 36, 48}, {24, 48, 48, 48}, {2, 4, 6, 8}, {1, 2, 3, 4}, {1, 1, 1, 2},
+                                        {1, 1, 1, 1}};
+    int bad = 0;
+    uint32_t d, b, i, k, ok = 1, dim = 1;
+    track_t *t;
+    int16_t len[NTRK];
+    for (d = 0; d < 10u; d++)
+        for (b = 1; b <= 4u; b++) {
+            ok &= bars_fit_len(d, b) == WANT[d][b - 1u];
+            ui_bars = (uint8_t)b;
+            trk[0].p[P_SDIV] = (int16_t)d;
+            dim &= bars_short(&trk[0]) == (bars_len(d, b) == 0u || bars_len(d, b) > NSTEP);
+        }
+    bad += check("BARS 1..4 at each DIV: 4, 8, 16 or 32 steps a bar (8T 12, 16T 24), at most 64 (1/32, 16T: 2 bars)", (int)ok);
+    ui_bars = 4;
+    trk[0].p[P_SDIV] = 3;                               /* 1/32 at 4 bars: dim; 1/16: not */
+    dim &= bars_short(&trk[0]) != 0;
+    trk[0].p[P_SDIV] = 2;
+    dim &= !bars_short(&trk[0]);
+    bad += check("..BARS dim where the part's DIV plays fewer (1/32 and 16T at 3 and 4; 2BAR / 4BAR where not whole)", (int)dim);
+    ui_power_on();
+    for (ok = ui_bars == 4u, k = 0; k < NTRK; k++) {
+        t = &trk[k];
+        ok &= t->p[P_SLEN] == (int16_t)bars_fit_len((uint32_t)t->p[P_SDIV], 4);
+        for (i = 16; i < (uint32_t)t->p[P_SLEN]; i++)
+            ok &= t->step[i].n == t->step[i % 16u].n && t->step[i].note[0] == t->step[i % 16u].note[0];
+    }
+    bad += check("power-on: 4 bars, each part's default pattern four times (it sounds as before)", (int)ok);
+    /* a 1-bar loop made 4: the copy, every part; OCT- puts it all back */
+    ui_power_on();
+    go_home(); frame();
+    for (k = 0; k < NTRK; k++) {
+        track_defaults_steps(&trk[k]);
+        trk[k].p[P_SDIV] = 2;
+        trk[k].p[P_SLEN] = 16;
+        for (i = 0; i < 16u; i += 4u) {
+            trk[k].step[i].note[0] = (uint8_t)(48 + i + k);
+            trk[k].step[i].n = 1;
+            trk[k].step[i].time = ST_NOTE;
+            trk[k].step[i].vel = 100;
+        }
+    }
+    trk[2].p[P_SDIV] = 3;                               /* (part 3 at 1/32: 2 bars at most) */
+    trk[2].p[P_SLEN] = 32;
+    ui_bars = 1;
+    btn_down(B_SEQ); frame();
+    turn(EN_K1, 1); turn(EN_K1, 1); turn(EN_K1, 1);
+    t = TSEL;
+    ok = ui_bars == 4u && t->p[P_SLEN] == 64 && t->step[16].note[0] == 48 && t->step[60].note[0] == 60 && trk[1].p[P_SLEN] == 64 &&
+         trk[1].step[52].note[0] == 49 + 4 && trk[2].p[P_SLEN] == 64 && trk[2].step[32].note[0] == 50;
+    bad += check("KNOB 1 BARS 1 -> 4: every part 4 bars, its bar repeated over the new ones (1/32: 2 bars, 64 steps)", (int)ok);
+    turn(EN_K1, -1); turn(EN_K1, -1);
+    ok = ui_bars == 2u && t->p[P_SLEN] == 32 && t->step[60].note[0] == 60;
+    turn(EN_K1, 1); turn(EN_K1, 1);
+    ok &= t->p[P_SLEN] == 64 && t->step[60].note[0] == 60;
+    bad += check("..down to 2 keeps the steps past the end; up again: the same 4 bars", (int)ok);
+    oct_back();
+    for (ok = ui_bars == 1u && msg_is("SEQUENCE PUT BACK"), k = 0; k < NTRK; k++) {
+        ok &= trk[k].p[P_SLEN] == (k == 2u ? 32 : 16);
+        for (i = 16; i < NSTEP && k != 2u; i++)
+            ok &= !trk[k].step[i].n;
+    }
+    btn_up(B_SEQ); frame();
+    bad += check("..OCT-: BARS, every part's LEN and the copies as the layer opened", (int)ok);
+    /* steps already there over the new bars: no copy, they play */
+    track_defaults_steps(&trk[0]);
+    trk[0].p[P_SLEN] = 16;
+    trk[0].step[20].note[0] = 70; trk[0].step[20].n = 1; trk[0].step[20].time = ST_NOTE;
+    (void)bars_fit(&trk[0], 2);
+    bad += check("..lengthened over steps of its own: those play, nothing copied", trk[0].p[P_SLEN] == 32 && trk[0].step[20].note[0] == 70 &&
+                 !trk[0].step[16].n);
+    /* an older project (LENs 16, 12, 64): plays as it was; BARS from it */
+    ui_power_on();
+    for (k = 0; k < NTRK; k++)
+        trk[k].p[P_SDIV] = 2;
+    trk[0].p[P_SLEN] = 16; trk[1].p[P_SLEN] = 12; trk[2].p[P_SLEN] = 64; trk[3].p[P_SLEN] = 16;
+    for (k = 0; k < NTRK; k++)
+        len[k] = trk[k].p[P_SLEN];
+    project_save(1);
+    ui_bars = 2;
+    project_load(1);
+    for (ok = ui_bars == 4u, k = 0; k < NTRK; k++)
+        ok &= trk[k].p[P_SLEN] == len[k];
+    trk[2].p[P_SLEN] = 16;
+    project_save(1);
+    project_load(1);
+    ok &= ui_bars == 1u && trk[1].p[P_SLEN] == 12;
+    go_home(); frame();
+    btn_down(B_SEQ); frame();
+    song.sel = 1;
+    draw_layer();
+    btn_up(B_SEQ); frame();
+    song.sel = 0;
+    bad += check("projects keep their parts' LENs (16, 12, 64 as saved); BARS from the longest whole one (4, then 1)", (int)ok);
+    return bad;
+}
+
 /* the plan 2026-12-03 Phase 3: GLOBAL's status line shows GLITCH's AMOUNT from its centre (ui_global.c gl_status) */
 static int test_glitch_amount_text(void)
 {
@@ -8717,6 +8827,7 @@ int main(void)
     bad += test_name_fit();
     bad += test_oct_tempo();
     bad += test_glitch_amount_text();
+    bad += test_bars();
 
     printf(bad ? "ui: %d FAILED\n" : "ui: all passed\n", bad);
     return bad ? 1 : 0;

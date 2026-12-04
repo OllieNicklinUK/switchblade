@@ -185,3 +185,15 @@ latch GLITCH (its white key) and turn KNOB 4 (AMOUNT). The status line shows MID
 - [ ] On the Syntakt's clock (MENU > CLOCK external), at 120 and at a fast tempo (~170): still on the beat.
 - [ ] Change the tempo while it plays (OCT+ + KNOB 1): it stays on the steps.
 - [ ] Let GLITCH go: the sound back at once, no click.
+
+## 9. Build 2.1-test3 (plan 2026-12-03, Phase 4: BARS)
+
+Install `build/2.1-test3-site`. Power on: the parts play their patterns as before (now 4 bars of them).
+
+- [ ] Hold SEQ (the PATTERN layer): KNOB 1 is BARS (1 2 3 4), for all four parts at once. Turn it to 1, then 4: each
+      part's bar is repeated over the new ones, nothing goes silent.
+- [ ] Record or edit something into bar 3, turn BARS to 2 and back to 4: bar 3 is still there.
+- [ ] Set a part's DIV to 1/32 (KNOB 2) with BARS at 4: the BARS number goes dim (that part plays 2 bars).
+- [ ] OCT- while SEQ is held: BARS and every part back as when you pressed SEQ.
+- [ ] Scenes: save scenes at different BARS; recall while playing: the switch comes at the end of the scene's bars.
+- [ ] Your 2.0 projects and scenes load and play exactly as before (a 12-step part shows "12 ST" on KNOB 1).

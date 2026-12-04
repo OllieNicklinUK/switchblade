@@ -157,6 +157,7 @@ static void scn_apply(const project_t *p)
     undo.trk = 0;                                     /* (ui.c: the undo copy was another scene's) */
     for (k = 0; k < NTRK; k++)
         pat_sig[k] = ~steps_sig(&trk[k]);
+    bars_from_tracks();                               /* (ui.c BARS: the scene's, from its parts' LENs) */
     sync_reload = 1;
     ui.force = 1;
 }
