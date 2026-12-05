@@ -11,6 +11,13 @@
 #define OUT_SHIFT 7               /* Q15 -> 24-bit, -6 dBFS ceiling (M0f ran clean at -18 dBFS) */
 
 static int32_t abuf[2u * HALF_WORDS] __attribute__((aligned(4)));
+/* MIDI in time (usb.c mi_vt_*): the TIMER4 tick the half being rendered covers from, one half before this ISR began (what
+ * arrived during the last half plays in this one, each event in its own block: a fixed one-half delay, not 0..2.9 ms
+ * varying). Kept on a straight line (a half's ticks each time), drawn 1/8 of the way toward the ISR's entry so an
+ * entry a nested TIMER5 tick delayed moves it little; a half late or early (a render overran, the first): taken as it is */
+#define HALF_TICKS (HALF_FRAMES * DAC_TICKS)
+static uint32_t vt_base;
+static uint8_t vt_ok;
 
 /* diagnostics, kept across resets and UBOOT entry: read with `fm1t memr` */
 #define DBG_MAGIC 0x44424731u                       /* "DBG1" */
@@ -109,7 +116,23 @@ void fm1_alnk0_irq(void)                       /* via isr_alnk0 (hal/fm1_isr.S) 
 #if FELUCCA_UAC
         uac_render_start();
 #endif
+        {
+            uint32_t want = t0 - HALF_TICKS, exp = vt_base + HALF_TICKS;
+            int32_t e = (int32_t)(want - exp);
+            if (!vt_ok || e > (int32_t)(HALF_TICKS / 2u) || e < -(int32_t)(HALF_TICKS / 2u))
+                vt_base = want;
+            else
+                vt_base = exp + (uint32_t)(e / 8);
+            vt_ok = 1;
+#ifndef MIDI_VT_OLD
+            mi_vt_on = 1;                           /* (MIDI_VT_OLD: tests/midi_timing_test.c's "before" build) */
+#endif
+        }
         for (b = 0; b < HALF_FRAMES; b += CTL) {
+            mi_vt_end = vt_base + (b + CTL) * DAC_TICKS;   /* (this block: what arrived before its end, one half ago) */
+#ifdef AUDIO_BLOCK_HOOK
+            AUDIO_BLOCK_HOOK(t0 + (HALF_FRAMES + b) * DAC_TICKS);   /* (tests: when this block leaves the DMA) */
+#endif
 #ifdef FM1_INPUT_LAT
             kb_out_tick = t0 + (HALF_FRAMES + b) * DAC_TICKS;   /* when this block plays (seq.c kb_lat) */
 #endif

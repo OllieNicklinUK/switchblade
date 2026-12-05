@@ -31,11 +31,15 @@ void fm1_timer5_irq(void)
             fm1_ms++;
         }
     }
+    midi_in_now = t0;                           /* (usb.c: what is queued from here on arrived now) */
+#if FELUCCA_UART
+    uart_midi_stamp(t0);                        /* every tick, in the render too: each TRS byte's time (0.1 ms) */
+#endif
     if (usb_due)
         owed |= 1u;                             /* 2 kHz: all USB SIE traffic lives here */
 #if FELUCCA_UART
-    if (sub % 5u == 2u)
-        owed |= 2u;                             /* 2 kHz: <= ~7 bytes per call at 31250 baud */
+    owed |= 2u;                                 /* 10 kHz (2026-12-05, was 2 kHz): a byte stamped just before a render
+                                                 * is queued before it begins, so it plays in its own block */
 #endif
     if (++sub == 10u)
         sub = 0;

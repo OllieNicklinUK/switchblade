@@ -177,6 +177,18 @@ static volatile uint32_t so_w, so_r;
 static uint32_t midi_in_q[MIQ], midi_out_q[MQ];
 static uint32_t midi_in_ms[MIQ];
 static uint8_t midi_in_source[MIQ];                   /* 1 USB, 2 TRS */
+/* MIDI in time (2026-12-05: the Syntakt over TRS sounded a few ms loose). Each event keeps the TIMER4 tick it arrived
+ * at (midi_in_now when queued: main.c sets it each TIMER5 tick, midi_uart.c to a message's last byte's tick, seen by
+ * the 10 kHz stamp even during a render). The audio ISR (audio.c) plays a half buffer one half after the time it
+ * covers: mi_vt_end is the tick the block being rendered ends at, and seq.c events_block takes from the ring only
+ * what arrived before it, so each event sounds in the 32-sample block it arrived in, one half later (a fixed 2.9 ms),
+ * not at the next render's start (0..2.9 ms late, varying). mi_vt_on 0 (host tests that call mix_block without the
+ * ISR): every event at once, as before */
+static uint32_t midi_in_t[MIQ];
+static volatile uint32_t midi_in_now;
+static uint8_t mi_vt_on;
+static uint32_t mi_vt_end;
+#define MI_VT_AHEAD (1u << 20)                         /* (an arrival this far past the block: a stale stamp, take it) */
 static volatile uint32_t fm1_ms;                    /* also declared by core.h; parser-only host tests */
 static volatile uint32_t mi_w, mi_r, mo_w, mo_r;
 static volatile uint8_t midi_in_overflow;               /* audio ISR discards a broken stream and releases notes */
@@ -206,6 +218,7 @@ static int midi_enqueue(uint32_t pkt, uint32_t source)
     }
     midi_in_q[at] = pkt;
     midi_in_ms[at] = fm1_ms;
+    midi_in_t[at] = midi_in_now;
     midi_in_source[at] = (uint8_t)source;
     RING_PUBLISH();
     mi_w++;

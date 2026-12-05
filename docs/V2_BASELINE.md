@@ -273,3 +273,29 @@ Anything else stays RAM-only, as before. `tests/flash_id_test.c` covers both par
 - Loads: power-on: every part 4 bars, its default 16-step pattern four times (it sounds as before). PHRASES (factory or a user preset's): a whole bar fitted to BARS, repeated; a user preset's 12 steps stay 12.
 - Tests: `ui_test test_bars` (8 checks): the LEN table at every DIV and BARS; dim; power-on; KNOB 1 1 -> 4 over all parts (1/32: 2 bars), back to 2 keeping steps, OCT- putting back everything; no copy over steps of its own; projects with LENs 16 / 12 / 64 load unchanged with BARS 4, then 1. Changed: the PHRASES loads (`steps_are`: the phrase repeated over BARS), U06's load, the PATTERN put-back (KNOB 1 BARS). `ui_power_on` mirrors felucca_init's 4 bars. hostsim's `host_tracks_init` (the goldens' tracks) is unchanged.
 - Image 521,260 B (+1,136); RAM 40,372 B (+32); pool unchanged. Goldens: 0 changed. Host suite: all pass but ui_test's 96 known rack-UI checks and `text_spacing_test.py`'s KeyError 'D'. Device build `2.1-test3` (FM-1_9421), site `build/2.1-test3-site`, checklist `docs/V2_DEVICE_TEST.md` section 9.
+
+
+## MIDI in time: TRS notes and the external clock (2026-12-05, branch v2-rackui)
+
+- The user, on 2.1-test3 with the Syntakt over the TRS jack: "not ultra sharp, a few ms off". Found, from the code:
+  1. **Notes waited for the next render.** The audio ISR renders a half buffer (128 frames, 2.9 ms) in one burst; `seq.c events_block` took everything in the MIDI ring at its first block. A note sounded 0..2.9 ms later depending on where in the half it arrived: jitter, not a delay.
+  2. **The external clock's steps followed the half buffer.** `midi_clock_advance` interpolated between pulses with `fm1_ms`, which the four blocks of a half share: the first block took the whole advance, the steps landed on half-buffer edges (up to 2.9 ms); a 20.83 ms pulse measured as 20 or 21 ms ran fast, then waited.
+  3. **The steps slipped against the pulses.** A pulse advanced `beat / 24` samples with the remainder kept (918.75 at 120 BPM), a 1/16 was `beat / 4` cut (5512): 0.5 sample a 1/16 for good (11 ms after 1000 steps). Pre-existing.
+  4. **A start at another tempo left the steps a fixed few ms off for the whole song.** The first beat runs at the FM-1's BPM until 6 pulses are read; the tempo change rescaled the steps' phases but not the sequencer's distance to the pulse grid: 120 -> 174 BPM 6.2 ms late, -> 90 6.7 ms early. Pre-existing.
+  5. TRS bytes were parsed at 2 kHz and only outside a render, with ms stamps.
+- **The fix:**
+  - Every MIDI event keeps the TIMER4 tick it arrived at (`usb.c midi_in_t`, `midi_in_now`). TRS bytes are stamped on the 10 kHz tick, during a render too (`midi_uart.c uart_midi_stamp`: only UART1's count register and the ring's state), and parsed on every tick outside a render (10 kHz, was 2 kHz); a message takes its last byte's stamp. USB events take their poll's tick.
+  - The audio ISR keeps a time base one half behind its entry (`audio.c vt_base`: a straight line of halves, drawn 1/8 toward the entry; a half off: taken as it is) and gives each block its end (`mi_vt_end`). `events_block` takes only what arrived before that: each event sounds in the 32-frame block it arrived in, a fixed one half later. Host tests that call `mix_block` without the ISR (`mi_vt_on` 0) take everything at once, as before.
+  - The clock (`midi_clock.c`, the device's path): tempo, pulse spacing and the steps between pulses from the ticks and the block's end; the beat a multiple of 24 samples (a pulse a whole number of samples: a 1/16 exactly 6 pulses, 1/32 3, 16T 4); tempo readings within 0.2 % of the last ignored (the stamps' 0.1 ms; each change rescales the phases); each pulse counted at the tempo it closes, before a new one is read, and on a tempo change the sequencer's distance to the pulse grid scaled with the steps' phases. The ms path (host tests without the ISR) is as before.
+- **Measured** (`tests/midi_timing_test.c`, new, in run_tests.sh: the device's timing emulated on TIMER4 ticks through the real audio ISR, entry up to 50 us late, a 1.6 ms render, TRS stamps and parse as the firmware does; `-DMIDI_VT_OLD` builds the "before"):
+
+  | | before | after |
+  |---|---|---|
+  | TRS notes, jitter | 3.00 ms (2.9 .. 5.9) | 0.82 ms (5.1 .. 5.9) |
+  | CLOCK TRS 120 BPM, a step vs its pulse | 3.26 ms jitter | 0.09 ms |
+  | CLOCK TRS 174 BPM | 4.81 ms, ~12 ms late | 0.16 ms, 6.0 ms |
+  | CLOCK TRS 90 BPM | steps before their pulses | 0.11 ms, 6.2 ms |
+  | 120 -> 140 BPM mid-song | 4.42 ms, read as 139 | 0.14 ms, 140 |
+
+  The delay is now the same at every tempo (~6.1 ms: two halves and the stamp); the average latency of a note grew by ~1.5 ms (a fixed one-half delay where it was 0..2.9 ms).
+- No 64-bit divide on the device (`__udivdi3` is not linked): the clock's arithmetic in 32 bits (the beat from microseconds x 1764 / 10000, the offset in 16-tick units; GLITCH's tick offsets were 32-bit already in value). Image 521,692 B (+432); RAM 41,940 B (+1,568: the ring's 256 stamps, the UART's 128); pool unchanged. Host suite: all pass but ui_test's 96 known rack-UI checks and `text_spacing_test.py`'s KeyError 'D'; goldens 0 changed; G.5's heaviest stack +465 (unchanged). Device build `2.1-test4` (FM-1_9421), site `build/2.1-test4-site`, checklist `docs/V2_DEVICE_TEST.md` section 10.

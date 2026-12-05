@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 /* MIDI IN on the TRS jack: PH8 -> input channel 1 -> UART1 RX, 31250 baud,
- * RX DMA into a 128-byte ring, polled from the TIMER5 ISR (no UART IRQ).
+ * RX DMA into a 128-byte ring, polled from the TIMER5 ISR (no UART IRQ): its bytes stamped every tick (10 kHz,
+ * uart_midi_stamp, during a render too), parsed at 2 kHz (uart_midi_poll).
  * FELUCCA_UART=0 disables this input. Channel
  * messages go into midi_in_q next to USB, as
  * USB-MIDI packets (cable 0, CIN = status >> 4), so seq.c routes them by channel
@@ -67,8 +68,13 @@ static void um_byte(uint32_t b)
     }
 }
 
-static void uart_midi_take(uint32_t n)
+/* n bytes DMA'd, seen at TIMER4 tick now (um_t: each byte's; a message takes its last byte's: usb.c midi_in_t) */
+static uint32_t um_t[UM_RING];
+static void um_got(uint32_t n, uint32_t now)
 {
+    uint32_t i;
+    for (i = 0; i < n && i < UM_RING; i++)
+        um_t[(um.rd + um.pend + i) & (UM_RING - 1u)] = now;
     um.pend += n;
     if (um.pend > UM_RING) {
         um.drops += um.pend - UM_RING;
@@ -77,14 +83,31 @@ static void uart_midi_take(uint32_t n)
         um.st = um.got = um.sysex = 0;              /* lost bytes: wait for a complete new status */
         midi_in_overflow = 1;
     }
+}
+static void um_parse(void)
+{
     while (um.pend) {
+        midi_in_now = um_t[um.rd];                  /* (what this byte completes arrived then) */
         um_byte(um_ring[um.rd]);
         um.rd = (um.rd + 1u) & (UM_RING - 1u);
         um.pend--;
         um.bytes++;
     }
 }
-static void uart_midi_poll(void)                   /* TIMER5 ISR, same context as usb_poll */
+static void uart_midi_take(uint32_t n)             /* (host tests: n bytes now, parsed) */
 {
-    uart_midi_take(fm1_uart1_rx_take());
+    um_got(n, midi_in_now);
+    um_parse();
+}
+/* TIMER5, every tick (10 kHz), nested in the render too: the bytes DMA'd since, stamped with the tick (0.1 ms). Only
+ * UART1's count registers and um's ring state: the parse that queues them waits for uart_midi_poll */
+static void uart_midi_stamp(uint32_t now)
+{
+    uint32_t n = fm1_uart1_rx_take();
+    if (n)
+        um_got(n, now);
+}
+static void uart_midi_poll(void)                   /* TIMER5 ISR, same context as usb_poll (not nested) */
+{
+    um_parse();
 }

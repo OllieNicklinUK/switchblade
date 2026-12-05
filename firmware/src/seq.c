@@ -1415,16 +1415,21 @@ static void events_block(uint32_t n)
         t->aholdp = t->p[P_AHOLD];
     }
     keyboard_block();
-    while (mi_r != mi_w) {                            /* USB-MIDI (and TRS) in */
-        uint32_t at = mi_r % MIQ, pkt = midi_in_q[at], status = (pkt >> 8) & 0xFFu;
-        uint32_t st = status & 0xF0u, ch = status & 0x0Fu;
+    while (mi_r != mi_w) {                            /* USB-MIDI (and TRS) in: on the device, what arrived before */
+        uint32_t at = mi_r % MIQ, pkt = midi_in_q[at], status = (pkt >> 8) & 0xFFu;   /* this block's end, one half */
+        uint32_t st = status & 0xF0u, ch = status & 0x0Fu;                             /* ago (usb.c mi_vt_end) */
         uint32_t d1 = (pkt >> 16) & 0x7Fu, d2 = (pkt >> 24) & 0x7Fu;
         uint32_t source = midi_in_source[at] ? midi_in_source[at] : 1u, ms = midi_in_ms[at];
+        if (mi_vt_on && (uint32_t)(midi_in_t[at] - mi_vt_end) < MI_VT_AHEAD)
+            break;                                    /* (not yet: a later block plays it) */
         mi_r++;
+#ifdef MIDI_IN_HOOK
+        MIDI_IN_HOOK(pkt, midi_in_t[at]);             /* (tests/midi_timing_test.c: each event as it is taken) */
+#endif
         if (status >= 0xF8u) {
             if (clock_mode == source) {
                 if (status == 0xF8u)
-                    midi_clock_pulse(ms);
+                    midi_clock_pulse(ms, midi_in_t[at]);
                 else
                     midi_clock_transport(status, ms);
             }

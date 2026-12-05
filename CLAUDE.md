@@ -103,6 +103,13 @@ cd build/v2.0-site && py -3 -m http.server 8000      # then http://localhost:800
 
 ## Recent patches (newest first; details in `docs/V2_BASELINE.md`)
 
+- **MIDI in time** (2026-12-05): every MIDI event carries its TIMER4 arrival tick (`usb.c midi_in_t`; TRS bytes stamped on
+  the 10 kHz tick even during a render, `midi_uart.c uart_midi_stamp`); the audio ISR plays each in the 32-frame block it
+  arrived in, one half later (`audio.c vt_base`, `mi_vt_end`; `seq.c events_block` waits for it). The external clock runs on
+  the ticks, its beat a multiple of 24 samples (steps exactly on pulses), its phase kept on tempo changes. Jitter 3 ms ->
+  0.8 ms (notes), 0.1-0.2 ms (clock steps), the same ~6.1 ms delay at every tempo. `tests/midi_timing_test.c`
+  (`-DMIDI_VT_OLD`: the before). Host tests that call `mix_block` without the ISR keep the old path (`mi_vt_on` 0).
+
 - **Plan 2026-12-03** (`D:\Switchblade\2026-12-03-switchblade-names-tempo-glitch-bars.md`), the user's answers: Phase 1 renames
   by Claude, GLO + SELECT kept, GLITCH a pattern repeating per bar, BARS per scene.
   - **Phase 1 done** (1d9604d): every factory name at most 10 characters **and** 158 px in AF_DL (`ui_test

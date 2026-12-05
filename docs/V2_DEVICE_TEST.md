@@ -197,3 +197,15 @@ Install `build/2.1-test3-site`. Power on: the parts play their patterns as befor
 - [ ] OCT- while SEQ is held: BARS and every part back as when you pressed SEQ.
 - [ ] Scenes: save scenes at different BARS; recall while playing: the switch comes at the end of the scene's bars.
 - [ ] Your 2.0 projects and scenes load and play exactly as before (a 12-step part shows "12 ST" on KNOB 1).
+
+## 10. Build 2.1-test4 (MIDI in time)
+
+Install `build/2.1-test4-site`. The Syntakt into the TRS jack.
+
+- [ ] A Syntakt MIDI track playing 1/16 notes into a part, the Syntakt's own hats alongside: the two stay locked, no
+      flamming that comes and goes.
+- [ ] MENU > CLOCK TRS, the FM-1's sequencer following the Syntakt: start at 120, 90 and ~170 BPM (the FM-1 left at
+      another BPM): its steps sit with the Syntakt's from the first bar, the same way at every tempo.
+- [ ] Leave it running 5 minutes: no drift.
+- [ ] Change the Syntakt's tempo while playing: the FM-1 follows and stays locked.
+- [ ] If it is consistently a hair late against the Syntakt, set that MIDI track's delay/latency on the Syntakt by ~6 ms.

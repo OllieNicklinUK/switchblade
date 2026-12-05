@@ -740,10 +740,10 @@ static __attribute__((noinline)) void perf_glitch_plan(uint32_t n)
     if (clk_blk_ok) {                                   /* playing: the sequencer's grid */
         uint32_t p0 = clk_blk_pos, adv = clk_blk_adv;
         if (adv && p0 + adv >= P) {
-            off = (uint32_t)((uint64_t)(P - (p0 < P ? p0 : P)) * n / adv);
+            off = (P - (p0 < P ? p0 : P)) * n / adv;
             step = (clk_blk_step + 1u) & 15u;
         } else if (adv && p0 < hp && p0 + adv >= hp) {
-            off = (uint32_t)((uint64_t)(hp - p0) * n / adv);
+            off = (hp - p0) * n / adv;
             step = clk_blk_step;
             half = 1;
         }

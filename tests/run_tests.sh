@@ -293,6 +293,8 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "audio: overload protection, bounded fades and DMA diagnostics" "$OUT/audio_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/preset_audit_test" tests/preset_audit_test.c -lm
     run "preset audit (V2): every factory preset loads in range, sounds, is named once; levels and duplicates reported" "$OUT/preset_audit_test"
+    $CC -O1 -w -Ibuild/gen -Ifirmware/src -o "$OUT/midi_timing_test" tests/midi_timing_test.c -lm
+    run "MIDI in time (2026-12-05): TRS notes in their own block (jitter <= a block), the external clock's steps on its pulses at 90..174 BPM and through a tempo change" "$OUT/midi_timing_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/click_test" tests/click_test.c -lm
     run "metronome and count-in: beats sample for sample (internal and external clock), accent, level, MASTER, not in USB, count-in timing, notes onto step 1" "$OUT/click_test"
     $CC -w -Ibuild/gen -Ifirmware/src -o "$OUT/persistence_test" tests/persistence_test.c -lm

@@ -83,11 +83,11 @@ static int lfo(void)
         midi_beat_samples = 0;
         memset(&midi_clock, 0, sizeof midi_clock);
         for (i = 0; i < 13u; i++, ms += 25u)
-            midi_clock_pulse(ms);
+            midi_clock_pulse(ms, 0);
         t->lfo_ph = 0;
         ok = midi_beat_samples == 26460u && fabs(lfo_cycles(t, 26460u * 4u / CTL) - (double)(26460u * 4u / CTL) * CTL / 26460.0) < 1e-4;
         for (i = 0; i < 13u; i++, ms += 30u)        /* slower: 83 BPM */
-            midi_clock_pulse(ms);
+            midi_clock_pulse(ms, 0);
         t->lfo_ph = 0;
         ok &= midi_beat_samples == 31752u && fabs(lfo_cycles(t, 31752u * 2u / CTL) - (double)(31752u * 2u / CTL) * CTL / 31752.0) < 1e-4;
         bad += check("SYNC on the external clock: 1/4 = the measured beat (100, then 83 BPM)", ok);
@@ -311,14 +311,14 @@ static int nudge(void)
     midi_beat_samples = 0;
     seq_start();
     for (i = 0; i < 13u; i++)
-        midi_clock_pulse(1000u + 25u * i);           /* 100 BPM */
+        midi_clock_pulse(1000u + 25u * i, 0);           /* 100 BPM */
     P16 = div_samples(2);
     t->seq_idx = 0;
     t->seq_pos = P16 - 10u;
     seq_tick(t, CTL);                                /* step 2 starts: its play latched at 6/16 */
     ok = t->seq_idx == 1u && t->nd_late == 6u * P16 / 16u + 1u;
     for (i = 0; i < 13u; i++)
-        midi_clock_pulse(2000u + 50u * i);           /* 50 BPM: the step twice as long */
+        midi_clock_pulse(2000u + 50u * i, 0);           /* 50 BPM: the step twice as long */
     ok &= t->nd_late > 2u * (6u * P16 / 16u) - 8u && t->nd_late < 2u * (6u * P16 / 16u) + 8u;
     seq_stop();
     song.g[G_CLOCK] = 0;
