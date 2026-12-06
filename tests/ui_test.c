@@ -1385,12 +1385,12 @@ static int test_menu_tabs(void)
             }
     }
     ui_prefs = 0;
-    bad += check("MENU tabs: DISPLAY CONTROL AUDIO MIDI MIDI OUT SYSTEM (6 8 6 8 5 7 rows; V2: PC IN, SCREEN WAKE in SYSTEM; VOID FOUR: no HOME row; 1.5.5: SELECT, T1..T4 CHANNEL, AUTO SELECT, SCREEN WAKE; "
+    bad += check("MENU tabs: DISPLAY CONTROL AUDIO MIDI MIDI OUT SYSTEM (6 8 6 8 5 8 rows; 2026-12-06: CLEAR SCENES in SYSTEM; V2: PC IN, SCREEN WAKE in SYSTEM; VOID FOUR: no HOME row; 1.5.5: SELECT, T1..T4 CHANNEL, AUTO SELECT, SCREEN WAKE; "
                  "FM1-Four: T1..T4 OUT, CLOCK OUT), 1..8 each in a run, fit the page; tab gaps constant (S, LARGE)",
                  ok && MTAB_COUNT == 6u && str_eq(MTAB_NAME[MTAB_MOUT], "MIDI OUT") && mtab_rows(MTAB_MOUT) == 5u &&
                  mtab_first(MTAB_MOUT) == MI_TOUT1 && MI_TAB[MI_CLKOUT] == MTAB_MOUT && MI_LCLEAR + 1u == MI_TOUT1 && str_eq(MTAB_NAME[0], "DISPLAY") && str_eq(MTAB_NAME[MTAB_MIDI], "MIDI") &&
                  mtab_rows(MTAB_DISPLAY) == 6u && MI_TAB[MI_SCOPE] == MTAB_DISPLAY && mtab_rows(MTAB_CONTROL) == 8u && MI_TAB[MI_SELECT] == MTAB_CONTROL && mtab_rows(MTAB_AUDIO) == 6u &&
-                 mtab_rows(MTAB_MIDI) == 8u && MI_TAB[MI_MFOLLOW] == MTAB_MIDI && MI_TAB[MI_PCIN] == MTAB_MIDI && MI_PCIN + 1u == MI_LCLEAR && MI_TAB[MI_LCLEAR] == MTAB_MIDI && MI_TAB[MI_TCH4] == MTAB_MIDI && mtab_rows(MTAB_SYSTEM) == 7u &&
+                 mtab_rows(MTAB_MIDI) == 8u && MI_TAB[MI_MFOLLOW] == MTAB_MIDI && MI_TAB[MI_PCIN] == MTAB_MIDI && MI_PCIN + 1u == MI_LCLEAR && MI_TAB[MI_LCLEAR] == MTAB_MIDI && MI_TAB[MI_TCH4] == MTAB_MIDI && mtab_rows(MTAB_SYSTEM) == 8u &&
                  MI_TAB[MI_SCRWAKE] == MTAB_SYSTEM && MI_SCRWAKE < MI_VALUES &&   /* (V2: PC IN in MIDI, SCREEN WAKE to SYSTEM) */ MI_TAB[MI_TUNE] == MTAB_AUDIO &&   /* (1.5: LEARN CLEAR, HELP) */
                  MI_TAB[MI_MIDIIN] == MTAB_MIDI && MI_TAB[MI_INFO] == MTAB_SYSTEM && MI_INFO >= MI_VALUES);
 
@@ -8380,6 +8380,56 @@ static int test_help(void)
  * (t->slide_glide, seq.c) and step 1 as an accent (velocity 127) */
 /* the plan 2026-12-03 Phase 2: OCT+ held + KNOB 1 = the tempo (ui_input.c oct_tempo) */
 static int oct_k1(int32_t n) { int16_t b = song.g[G_BPM]; btn_down(B_OCTUP); frame(); turn(EN_K1, n); return song.g[G_BPM] - b; }
+/* 2026-12-06 (the user): clearing scenes. GLOBAL: GLO + OCT- held 1 s empties the highlighted slot (let go early:
+ * nothing; an empty slot: EMPTY SLOT); MENU > SYSTEM > CLEAR SCENES: OCT+, then OCT+ again within 2 s, every slot */
+static int test_scene_clear(void)
+{
+    int bad = 0, ok;
+    uint32_t k;
+    ui_power_on();
+    scene_boot();
+    scene_save(2);
+    scene_save(5);
+    go_page(GR_SCENE); frame();
+    while (scene_hl() != 2u)
+        turn(EN_K1, scene_hl() < 2u ? 1 : -1);
+    frames(400);
+    btn_down(B_GLO); frame();
+    btn_down(B_OCTDN); frame();
+    frames(400);
+    btn_up(B_OCTDN); frame();
+    ok = scene_used(2) && msg_is("HOLD TO CLEAR");
+    btn_down(B_OCTDN); frame();
+    frames(1100);
+    btn_up(B_OCTDN); frame();
+    btn_up(B_GLO); frame();
+    ok &= !scene_used(2) && scene_used(5) && msg_is("SCENE 03 CLEARED") && !perf_latched;
+    bad += check("scenes: GLO + OCT- let go early clears nothing; held 1 s the highlighted scene (03) only", ok);
+    btn_down(B_GLO); frame();
+    ui.msg_t = 0;
+    btn_down(B_OCTDN); frame();
+    ok = msg_is("EMPTY SLOT");
+    btn_up(B_OCTDN); frame();
+    btn_up(B_GLO); frame();
+    bad += check("scenes: GLO + OCT- on an empty slot: EMPTY SLOT", ok);
+    /* MENU > CLEAR SCENES */
+    scene_save(9);
+    hold(B_HOME);
+    for (k = 0; k < 40u && ui.menu_sel != MI_SCNCLR; k++)
+        turn(ui.menu_sel < MI_SCNCLR && MI_TAB[ui.menu_sel] != MTAB_SYSTEM ? EN_ALGO : EN_PRESET,
+             ui.menu_sel < MI_SCNCLR ? 1 : -1);
+    ok = ui.menu_sel == MI_SCNCLR;
+    press(B_OCTUP);
+    ok &= scene_used(5) && scene_used(9) && msg_is("OCT+ AGAIN TO CLEAR");
+    press(B_OCTUP);
+    ok &= !scene_used(5) && !scene_used(9) && msg_is("SCENES CLEARED");
+    press(B_OCTUP);
+    ok &= msg_is("NO SCENES");
+    bad += check("scenes: MENU > CLEAR SCENES: OCT+ asks, OCT+ again clears every scene; then NO SCENES", ok);
+    menu_close();
+    return bad;
+}
+
 /* BEAT-Z drum mode (drum-mode.md D.2, ui_drum.c): SEL toggles it back to the page it left, OCT+ / OCT- its pages, the
  * knobs, the keys, HOME leaves; every page draws */
 static int test_drum_mode(void)
@@ -8921,6 +8971,7 @@ int main(void)
     bad += test_glitch_amount_text();
     bad += test_bars();
     bad += test_drum_mode();
+    bad += test_scene_clear();
 
     printf(bad ? "ui: %d FAILED\n" : "ui: all passed\n", bad);
     return bad ? 1 : 0;

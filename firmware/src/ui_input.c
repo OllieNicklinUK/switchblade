@@ -139,6 +139,7 @@ static uint32_t oct_leds(void)
     if (ui.menu && !ui.confirm)
         return ui.menu >= 2u ? 1u :                    /* (INFO, ABOUT: OCT- back, lit) */
                ui.menu_sel == MI_LCLEAR ? (ml_count() ? OCT_BREATH : 0u) :   /* LEARN CLEAR: while CCs are learned */
+               ui.menu_sel == MI_SCNCLR ? (scene_mask() & 0xFFFFu ? OCT_BREATH : 0u) :   /* CLEAR SCENES: while any is */
                ui.menu_sel >= MI_VALUES ? OCT_BREATH :  /* CALIBRATION / INFO / ABOUT: OCT+ opens */
                (menu_step(ui.menu_sel, -1) != menu_get(ui.menu_sel) ? OCT_BREATH_DN : 0u) |   /* a value: each */
                (menu_step(ui.menu_sel, 1) != menu_get(ui.menu_sel) ? OCT_BREATH : 0u);         /* way it can go */
@@ -306,6 +307,8 @@ static struct {
     uint32_t t0[PF_KEYS];
     uint8_t glo, used, sv;                  /* GLO down on GLOBAL; it took part in a combo; GLO + SAVE counting */
     uint32_t sv_t0;
+    uint8_t cl;                             /* GLO + OCT- counting (2026-12-06: the highlighted scene cleared at 1 s) */
+    uint32_t cl_t0;
 } gk;
 static uint8_t gl_fill;                     /* black key 8 held (ui_layer.c layer_keys: seq_fill) */
 static void global_restart(void)            /* black key 9: GLO + PLAY's old RESTART */
@@ -413,9 +416,9 @@ static void global_effects_off(void)
 }
 static void global_glo(uint32_t pressed)
 {
-    uint32_t glo_b = 1u << panel.btn[B_GLO], sv_b = 1u << panel.btn[B_SAVE];
+    uint32_t glo_b = 1u << panel.btn[B_GLO], sv_b = 1u << panel.btn[B_SAVE], dn_b = 1u << panel.btn[B_OCTDN];
     if (!global_view()) {
-        gk.glo = gk.sv = 0;
+        gk.glo = gk.sv = gk.cl = 0;
         return;
     }
     if (pressed & glo_b) {
@@ -441,18 +444,37 @@ static void global_glo(uint32_t pressed)
             scene_save_hl();
         }
     }
+    if (gk.glo && (pressed & dn_b)) {              /* GLO + OCT- held 1 s: the highlighted scene cleared */
+        gk.used = 1;
+        if (!scene_used(scene_hl()))
+            ui_message("EMPTY SLOT");
+        else {
+            gk.cl = 1;
+            gk.cl_t0 = fm1_ms;
+            ui_message("HOLD TO CLEAR");
+        }
+    }
+    if (gk.cl) {
+        if (!(fm1_in.buttons & dn_b))
+            gk.cl = 0;                              /* (let go early: nothing cleared) */
+        else if (fm1_ms - gk.cl_t0 >= GK_SAVE_MS) {
+            gk.cl = 0;
+            scene_clear_hl();
+        }
+    }
     if (gk.glo && !(fm1_in.buttons & glo_b)) {     /* GLO let go */
         gk.glo = 0;
         if (!gk.used)
             global_effects_off();                   /* a tap: the panic button */
     }
 }
-static uint32_t global_save_frac(void)              /* GLO + SAVE over a full slot: how far, 0..255 (0 none) */
+static uint32_t global_save_frac(void)              /* GLO + SAVE over a full slot, or GLO + OCT- (clear): how far, 0..255
+                                                     * (0 none) */
 {
     uint32_t t;
-    if (!gk.sv)
+    if (!gk.sv && !gk.cl)
         return 0;
-    t = fm1_ms - gk.sv_t0;
+    t = fm1_ms - (gk.sv ? gk.sv_t0 : gk.cl_t0);
     return t >= GK_SAVE_MS ? 255u : t * 255u / GK_SAVE_MS + 1u;
 }
 /* .. their LEDs: the white keys of the effects latched or held; the black keys of the parts sounding, GLIDE on, FILL held */

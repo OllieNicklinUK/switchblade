@@ -45,6 +45,8 @@ static void scene_mutate(void);
 static uint32_t scene_hl(void);
 static void scene_hl_move(int32_t d, int jump);
 static void scene_save_hl(void);
+static void scene_clear_hl(void);                 /* (2026-12-06: GLO + OCT- held, MENU > CLEAR SCENES) */
+static void scene_clear_all(void);
 static void scene_song_toggle(void);
 static void scene_random(void);
 static void scene_glide_toggle(void);

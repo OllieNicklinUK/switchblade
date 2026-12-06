@@ -324,3 +324,11 @@ Anything else stays RAM-only, as before. `tests/flash_id_test.c` covers both par
 ## BEAT-Z MAP: the prototype's layout (2026-12-06, branch v2-rackui)
 
 - The user, on 2.1-test5: "works very well"; the MAP screen should look like the prototype, the four density knobs along the top and the map below, not vertical faders. `ui_drum.c`: the four densities as rack knobs across the top (56 px: each lane's name and value in its colour, its arc in the lane colour, dim when muted, the knob just turned marked), the map below (160 x 160, smoothed between the cells' centres as the prototype's canvas drew it; ACID and TRAP in blocks, as its dots / hex styles; the puck a chrome dot ringed in the style's accent), and on its right the style (NEXT and the style waiting while playing), X / Y, BAR n / N, the bar's 16 steps with the playhead, the locked and muted lanes. Fixed: SOUND's last row (COWBELL) and PATTERN's bottom were cleared by a leftover of the old strip. ui_test: 96, the known; drum_test all pass; target_budget unchanged. Device build `2.1-test6`, site `build/2.1-test6-site`.
+
+
+## Clearing scenes (2026-12-06, branch v2-rackui)
+
+- The user asked how to clear a scene: there was no way (a slot could only be saved over). Now:
+  - **GLOBAL: GLO + OCT- held 1 s** empties the highlighted slot (`scene.c scene_clear`; let go early: nothing; an empty slot: EMPTY SLOT; the hold shows on the slot's bar as GLO + SAVE's does, `global_save_frac`). "SCENE 03 CLEARED". The flash as a save's: now when stopped, at STOP when playing ("TO FLASH AT STOP"). A scene now or queued there is no longer one.
+  - **MENU > SYSTEM > CLEAR SCENES** (a new row; its value the scenes filled, NONE): OCT+ says "OCT+ AGAIN TO CLEAR", a second OCT+ within 2 s clears all 16 (`scene_clear_all`; the flash a slot a second while stopped, as scene_poll writes saves). The menu has no dialog; the second press is its confirmation.
+- Tests: `ui_test test_scene_clear` (3). The menu's SYSTEM tab is 8 rows. ui_test: 96, the known.

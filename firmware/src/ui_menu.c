@@ -293,6 +293,17 @@ static void menu_row(uint32_t k, uint32_t row)
         cv_text_r(MR_VR, vy, &AF_M, b, val, bg);
         return;
     }
+    if (row == MI_SCNCLR) {                            /* CLEAR SCENES (2026-12-06): the scenes filled, "NONE" */
+        char b[12] = "NONE";
+        uint32_t s, n = 0;
+        for (s = 0; s < SCN_SLOTS; s++)
+            n += (uint32_t)scene_used(s);
+        if (n)
+            fmt_int(b, (int32_t)n);
+        GFX_HOOK_ALIGN(0, y, 0, y + h, AL_V, "menu row value centred up/down");
+        cv_text_r(MR_VR, vy, &AF_M, b, val, bg);
+        return;
+    }
     if (row >= MI_VALUES) {                            /* CALIBRATION, ABOUT: OCT+ opens them */
         GFX_HOOK_ALIGN(0, y, 0, y + h, AL_V, "menu row chevron centred up/down");
         cv_icon_in(MR_VR - 12, y, 0, h, 12, ICON_X_RIGHT, sel ? T_INK : T_MID, bg);
@@ -512,6 +523,21 @@ static void menu_input(uint32_t oct)                  /* oct: ui_input.c oct_tap
         if (ui.menu_sel == MI_LCLEAR) {                 /* LEARN CLEAR (1.5): every learned CC; no dialog (the menu has
                                                          * none: every other row's change is undone the same way) */
             ui_message(ml_clear_all() ? "LEARN CLEARED" : "NOTHING LEARNED");
+        } else if (ui.menu_sel == MI_SCNCLR) {          /* CLEAR SCENES: OCT+, then OCT+ again within 2 s (the menu has no
+                                                         * dialog; all 16 at once is too much for one press) */
+            static uint32_t armed_ms;
+            uint32_t s, n = 0;
+            for (s = 0; s < SCN_SLOTS; s++)
+                n += (uint32_t)scene_used(s);
+            if (!n)
+                ui_message("NO SCENES");
+            else if (armed_ms && fm1_ms - armed_ms < 2000u) {
+                armed_ms = 0;
+                scene_clear_all();
+            } else {
+                armed_ms = fm1_ms ? fm1_ms : 1u;
+                ui_message("OCT+ AGAIN TO CLEAR");
+            }
         } else if (ui.menu_sel == MI_PANEL) {
             panel_setup();
             scrn.idle = fm1_ms;                         /* (SCREEN OFF: its own loop had the input) */

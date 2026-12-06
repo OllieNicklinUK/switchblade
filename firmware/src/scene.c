@@ -497,6 +497,62 @@ static void scene_hl_move(int32_t d, int jump)
 }
 /* GLO + SAVE: the state now into the highlighted slot */
 static void scene_save_hl(void) { scene_save(scn.hl); }
+/* (2026-12-06, the user) slot s emptied: out of the mirror, and the flash (now, stopped; at STOP, playing: as a save).
+ * The scene now or queued there is no longer one; PREV keeps what it had */
+static void scene_clear(uint32_t s)
+{
+    if (s >= SCN_SLOTS || !scene_used(s))
+        return;
+    scn.used &= (uint16_t)~(1u << s);
+    memset(&scn_img[s], 0, sizeof scn_img[s]);
+    if (scn.cur == s)
+        scn.cur = SCN_NONE;
+    if (scn.q == s) {
+        scn.q = SCN_NONE;
+        scn_arm = 0;
+    }
+    scn.dirty |= (uint16_t)(1u << s);
+    scn.dirty_ms = fm1_ms - 1000u;
+#if FELUCCA_FLASH
+    if (!transport_busy()) {
+        if (scn_flash(s)) {
+            scn.err = 1;
+            ui_message("CLEAR ERROR");
+            return;
+        }
+        scn.dirty &= (uint16_t)~(1u << s);
+    }
+#else
+    scn.dirty = 0;
+#endif
+    {
+        char b[20] = "SCENE 00 CLEARED";
+        b[6] = (char)('0' + (s + 1u) / 10u);
+        b[7] = (char)('0' + (s + 1u) % 10u);
+        ui_message(b);
+    }
+    if (scn.dirty & (1u << s))
+        str_cpy(ui.msg2, "TO FLASH AT STOP", sizeof ui.msg2);
+}
+static void scene_clear_hl(void) { scene_clear(scn.hl); }
+/* MENU > CLEAR SCENES: every slot (each written as scene_poll writes a save: a slot a second, stopped) */
+static void scene_clear_all(void)
+{
+    uint32_t s;
+    for (s = 0; s < SCN_SLOTS; s++)
+        if (scene_used(s)) {
+            scn.used &= (uint16_t)~(1u << s);
+            memset(&scn_img[s], 0, sizeof scn_img[s]);
+            scn.dirty |= (uint16_t)(1u << s);
+        }
+    scn.cur = scn.q = SCN_NONE;
+    scn_arm = 0;
+    scn.dirty_ms = fm1_ms - 1000u;
+#if !FELUCCA_FLASH
+    scn.dirty = 0;
+#endif
+    ui_message("SCENES CLEARED");
+}
 /* GLO + PLAY: scene song on (from the highlight, filled, else the first filled; stopped: the transport too) or off */
 static void scene_song_toggle(void)
 {

@@ -17,7 +17,7 @@
 enum { MI_STYLE, MI_LARGE, MI_ANIM, MI_LEDS, MI_SCROFF, MI_SCOPE, MI_HOLD, MI_ACCEL, MI_LATCH, MI_BPMLOCK, MI_SCLLED,
        MI_PREVIEW, MI_CHADD, MI_SELECT, MI_LOWCUT, MI_USB,
        MI_CLICK, MI_CLKLVL, MI_COUNTIN, MI_TUNE, MI_MIDIIN, MI_TCH1, MI_TCH2, MI_TCH3, MI_TCH4, MI_MFOLLOW, MI_PCIN, MI_LCLEAR,
-       MI_TOUT1, MI_TOUT2, MI_TOUT3, MI_TOUT4, MI_CLKOUT, MI_SERIAL, MI_RESTORE, MI_HELP, MI_SCRWAKE, MI_PANEL, MI_INFO,
+       MI_TOUT1, MI_TOUT2, MI_TOUT3, MI_TOUT4, MI_CLKOUT, MI_SERIAL, MI_RESTORE, MI_HELP, MI_SCRWAKE, MI_SCNCLR, MI_PANEL, MI_INFO,
        MI_ABOUT, MI_COUNT };
                                                        /* (V2: PC IN in MIDI, SCREEN WAKE moved to SYSTEM to make room) */
                                                        /* (1.1: the metronome's rows in AUDIO; 1.2: RESTORE LAST in
@@ -27,7 +27,7 @@ enum { MI_STYLE, MI_LARGE, MI_ANIM, MI_LEDS, MI_SCROFF, MI_SCOPE, MI_HOLD, MI_AC
                                                         * in CONTROL, T1..T4 CHANNEL, AUTO SELECT and SCREEN WAKE
                                                         * in MIDI; FM1-Four: T1..T4 OUT and CLOCK OUT in MIDI OUT) */
 #define MI_VALUES MI_PANEL
-static int menu_valued(uint32_t row) { return row < MI_VALUES && row != MI_LCLEAR; }   /* (a row with a value) */
+static int menu_valued(uint32_t row) { return row < MI_VALUES && row != MI_LCLEAR && row != MI_SCNCLR; }   /* (a row with a value) */
 #define MI_PROJECT(row) ((row) == MI_TUNE || ((row) >= MI_MIDIIN && (row) <= MI_TCH4) || \
                          ((row) >= MI_TOUT1 && (row) <= MI_CLKOUT))   /* the project's values (song.g, song.mch, the
                                                                         * tracks' MOUT), not settings */
@@ -39,7 +39,7 @@ static const char *const MI_NAME[MI_COUNT] = {"STYLE", "LARGE", "ANIM", "LEDS", 
                                               "MIDI IN", "T1 CHANNEL", "T2 CHANNEL", "T3 CHANNEL", "T4 CHANNEL",
                                               "AUTO SELECT", "PC IN", "LEARN CLEAR",
                                               "T1 OUT", "T2 OUT", "T3 OUT", "T4 OUT", "CLOCK OUT", "USB SERIAL", "RESTORE LAST", "HELP",
-                                              "SCREEN WAKE", "CALIBRATION", "INFO",
+                                              "SCREEN WAKE", "CLEAR SCENES", "CALIBRATION", "INFO",
                                               "ABOUT"};
 /* 1.0.5: the MENU's tabs (ui_menu.c: ALGORITHM steps between them, PRESETS among one tab's rows; the editor gets a
  * row's tab after its MENU_DESC reply). A tab's rows follow each other in MI order (tests/ui_test.c checks it); at
@@ -70,6 +70,7 @@ static const uint8_t MI_TAB[MI_COUNT] = {
     MTAB_MOUT,                                                              /* CLOCK OUT (FM1-Four) */
     MTAB_SYSTEM, MTAB_SYSTEM, MTAB_SYSTEM,                                  /* USB SERIAL, RESTORE LAST, HELP (1.5) */
     MTAB_SYSTEM,                                                            /* SCREEN WAKE (1.5.5 in MIDI; V2 here) */
+    MTAB_SYSTEM,                                                            /* CLEAR SCENES (2026-12-06) */
     MTAB_SYSTEM, MTAB_SYSTEM, MTAB_SYSTEM,                                  /* CALIBRATION, INFO (1.2), ABOUT */
 };
 /* TUNE: the project's tuning in cents (G_TUNE, -50..+50); as a row its values 0..TUNE_N - 1 (value - TUNE_MIN). The
