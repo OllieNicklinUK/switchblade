@@ -57,6 +57,7 @@ static struct {
     uint8_t cycle, fill, shuffle, chaos;        /* 1 2 4 bars; FILL; 50..75 %; 0..100 % */
     uint8_t mute[DRL_N];
     uint8_t row;                                /* SOUND: the drum on the knobs */
+    uint8_t pvoice;                             /* the PERC lane's sound: 0 PERC (FM), 1 RIM, 2..4 TOM LO MID HI (the 909's) */
     uint8_t pend_style;                         /* a style chosen while playing (DR_STYLES: none) */
     volatile uint8_t dirty;                     /* main: something changed (the ISR regenerates the bar) */
     volatile uint8_t fill_now;                  /* main: FILL NOW (the rest of this bar, once) */
@@ -85,6 +86,12 @@ static float drm_rand(void)                     /* (CHAOS: 0..1) */
     return (float)(drm.chaos_seed >> 8) * (1.0f / 16777216.0f);
 }
 static uint32_t drm_mirror_level(uint32_t l) { return drum_knob[l * 2u + 1u][DK_D]; }
+/* the drum a lane's main hit plays: its own, but the PERC lane's as chosen (pvoice) */
+static uint32_t drm_main(uint32_t l)
+{
+    static const uint8_t PV[5] = {DR_PERC, DR_RIM, DR_TOM_L, DR_TOM_M, DR_TOM_H};
+    return l == 3u ? PV[drm.pvoice % 5u] : l * 2u;
+}
 
 /* lane l's bar (out[16]) at style st, position (px, py), bar b of the cycle; ch the chaos weight (0: none) */
 static __attribute__((noinline)) void drum_gen(uint8_t *out, uint32_t l, uint32_t st, uint32_t px, uint32_t py, uint32_t b,
@@ -189,8 +196,8 @@ static void drum_play_step(uint32_t st)
         uint32_t r = drm.pat[l][st & 15u];
         if (!r || drm.mute[l])
             continue;
-        drum_trig(r == 1u ? l * 2u + 1u : l * 2u, r);
-        drm.hits |= 1u << (r == 1u ? l * 2u + 1u : l * 2u);
+        drum_trig(r == 1u ? l * 2u + 1u : drm_main(l), r);
+        drm.hits |= 1u << (r == 1u ? l * 2u + 1u : drm_main(l));
     }
 }
 

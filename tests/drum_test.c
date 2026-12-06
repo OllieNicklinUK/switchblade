@@ -68,7 +68,8 @@ static void wav(const char *dir, const char *name, const int32_t *x, uint32_t n)
     }
     fclose(f);
 }
-static const char *const DN[DR_N] = {"kick", "sub", "snare", "clap", "hat", "openhat", "perc", "cowbell"};
+static const char *const DN[DR_ALL] = {"kick", "sub", "snare", "clap", "hat", "openhat", "perc", "cowbell", "tomlo", "tommid",
+                                       "tomhi", "rim"};
 static const char *const SN[DR_STYLES] = {"tekno", "acid", "breaks", "electro", "dub", "rave", "trap", "jungle"};
 
 int main(int argc, char **argv)
@@ -81,7 +82,7 @@ int main(int argc, char **argv)
     drum_knob[DR_SUB][DK_D] = drum_knob[DR_BELL][DK_D] = 80;      /* (the mirrors on, for the test) */
     /* every drum, every style, hit and accent */
     for (s = 0; s < DR_STYLES; s++)
-        for (d = 0; d < DR_N; d++)
+        for (d = 0; d < DR_ALL; d++)
             for (k = 2; k <= 3u; k++) {
                 int32_t p = 0;
                 drum_reset();
@@ -99,7 +100,7 @@ int main(int argc, char **argv)
                 for (i = NMAX - 2u * 44100u; i < NMAX; i++)
                     frees &= bl[i] == 0;
             }
-    snprintf(what, sizeof what, "8 drums x 8 kits, hit and accent: sounding, bounded (peak %d of 30000), silent and freed after", pk);
+    snprintf(what, sizeof what, "12 drums (the 8, the 909's toms and rim) x 8 kits, hit and accent: sounding, bounded (peak %d), freed", pk);
     bad += check(what, sounding && bounded && frees);
     {   /* a mirror at LEVEL 0: nothing */
         drum_reset();
@@ -184,7 +185,7 @@ int main(int argc, char **argv)
         printf("drum:   KICK SNARE HAT PERC only (no mirrors), the 50 ms after a hit on all 4: %.0f\n",
                i0 ? (double)(instr_now() - i0) / (FS / 20.0) : 0);
         printf("drum:   each alone, the 50 ms after its hit:");
-        for (d = 0; d < DR_N; d++) {
+        for (d = 0; d < DR_ALL; d++) {
             drum_reset();
             drum_trig(d, 3);
             i0 = instr_now();
@@ -323,6 +324,31 @@ int main(int argc, char **argv)
         bad += check("playback: SHUFFLE 75 %: the odd 1/16s half a 1/16 late, the even on time (hats at 100 %)", (int)ok);
         drm.shuffle = 54; drm.dens[2] = 0; drm.cycle = 4;
     }
+    {   /* the PERC lane's sound (2026-12-06): TOM MID chosen, its hits are the tom's, not PERC's */
+        uint32_t t, six, tm = 0, pc = 0;
+        int32_t o[2 * CTL];
+        drum_reset();
+        drm.dens[3] = 60;
+        drm.pvoice = 3;
+        drm.chaos = 0;
+        six = div_samples(2);
+        th_n = 0;
+        transport_req = 1;
+        for (t = 0; t < 16u * six; t += CTL) {
+            th_now = t;
+            mix_block(o, CTL);
+        }
+        transport_req = 2;
+        mix_block(o, CTL);
+        for (i = 0; i < th_n; i++) {
+            tm += th_d[i] == DR_TOM_M;
+            pc += th_d[i] == DR_PERC;
+        }
+        drm.pvoice = 0;
+        drm.dens[3] = 0;
+        snprintf(what, sizeof what, "the PERC lane as TOM MID: its hits the tom's (%u), none PERC's", tm);
+        bad += check(what, tm > 0u && !pc);
+    }
     if (argc > 1) {                                 /* the demos */
         uint32_t six = (uint32_t)(FS * 60.0 / 128.0 / 4.0), t;
         /* a fixed groove (D.0: no pattern engine yet): kick 1 5 9 13 (accent 1), sub 8, snare 5 13, clap 13, hats every
@@ -332,7 +358,7 @@ int main(int argc, char **argv)
         for (s = 0; s < DR_STYLES; s++) {
             char nm[64];
             drum_style = (uint8_t)s;
-            for (d = 0; d < DR_N; d++) {
+            for (d = 0; d < DR_ALL; d++) {
                 drum_reset();
                 drum_trig(d, 2);
                 render(0, FS);

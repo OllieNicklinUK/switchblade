@@ -40,7 +40,7 @@ track_insert 3
 ins_drive 277
 ins_swept 230
 track_dist 56
-drum_render 1187
+drum_render 1834
 drum_kick 2270
 drum_snare 338
 drum_clap 184
@@ -48,3 +48,5 @@ drum_perc 170
 drum_bell 165
 drum_hats 1037
 drum_clock 0
+drum_tom 4258
+drum_rim 5810

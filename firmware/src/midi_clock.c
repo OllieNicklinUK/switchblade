@@ -130,7 +130,7 @@ static __attribute__((noinline)) void midi_clock_pulse(uint32_t ms, uint32_t t)
     midi_clock.last_t = t;
 }
 
-static uint32_t midi_clock_advance(uint32_t now)
+static __attribute__((noinline)) uint32_t midi_clock_advance(uint32_t now)   /* (out of the ISR's body: its layout) */
 {
     uint32_t target, elapsed, offset, n;
     if (!midi_clock.have_pulse)

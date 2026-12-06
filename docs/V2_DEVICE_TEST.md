@@ -229,3 +229,12 @@ Install `build/2.1-test5-site`. The drums are silent until you turn them up; not
 - [ ] The synth parts play on underneath; listen for CPU trouble (clicks, dropouts) with four busy parts and all
       eight drums.
 - [ ] SELECT in drum mode: the drums' level. Too loud or too quiet against the parts?
+
+## 12. Build 2.1-test7 (clearing scenes; the 909's toms and rim)
+
+- [ ] GLOBAL: highlight a saved scene, hold GLO + OCT- for a second: "SCENE nn CLEARED", the slot empty. Let go
+      early: nothing. Power off and on: still empty.
+- [ ] MENU > SYSTEM > CLEAR SCENES: OCT+ asks, OCT+ again clears all 16.
+- [ ] Drum mode, white keys 9..12: TOM LO, TOM MID, TOM HI, RIM.
+- [ ] SOUND, the PERC row: PRESETS picks PERC / RIM / TOM LO / MID / HI for the PERC lane; KNOB 1..4 that sound's.
+      A tom fill on the PERC lane with the density up.

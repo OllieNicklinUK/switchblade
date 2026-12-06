@@ -7,10 +7,12 @@
  *   MAP      KNOB 1..4 the densities of KICK SNARE HAT PERC (0 at power-on: silent until turned up), drawn as knobs
  *            along the top, the map below (the prototype's layout, the user's: 2026-12-06); PRESETS X,
  *            ALGORITHM Y (clockwise: up the map, the snare more syncopated); SELECT the drums' level.
- *   SOUND    ALGORITHM (or PRESETS) the drum; KNOB 1..4 its four (drum_dsp.c drum_knob: the user's sets).
+ *   SOUND    ALGORITHM (or PRESETS) the drum; KNOB 1..4 its four (drum_dsp.c drum_knob: the user's sets). On the PERC
+ *            row PRESETS is the lane's sound: PERC (FM), RIM, TOM LO / MID / HI (the 909's, 2026-12-06), the knobs its.
  *   PATTERN  PRESETS the style (stopped: at once; playing: at the next bar); KNOB 1 CYCLE 1 2 4, 2 FILL, 3 SHUFFLE
  *            50..75 %, 4 CHAOS.
- *   keys     white 1..8 play KICK SUB SNARE CLAP HAT OPEN HAT PERC COWBELL (seq.c kb_drum, the ISR); black 1..4 LOCK the
+ *   keys     white 1..8 play KICK SUB SNARE CLAP HAT OPEN HAT PERC COWBELL, 9..12 TOM LO MID HI RIM (seq.c kb_drum,
+ *            the ISR); black 1..4 LOCK the
  *            lanes at the position now, 5 SPAWN a random position, 6 RANDOM densities, 7 FILL NOW, 8..11 MUTE the lanes.
  * Not yet (D.3): saving (projects, scenes), pattern presets, MIDI channel 10; the LEDs. */
 
@@ -22,6 +24,17 @@ static const char *const DRD_KNOB[DR_N][4] = {
     {"TUNE", "COLOUR", "DECAY", "DRIVE"}, {"COLOUR", "CHOKE", "DECAY", "LEVEL"},
     {"TUNE", "FM", "DECAY", "RATIO"},     {"TUNE", "TONE", "DECAY", "LEVEL"}};
 static const char *const DRP_NAME[3] = {"MAP", "SOUND", "PATTERN"};
+/* the PERC row (2026-12-06): its sound (drum.c pvoice: PRESETS on the row) and that sound's four */
+static const char *const DRV_NAME[5] = {"PERC", "RIM", "TOM LO", "TOM MID", "TOM HI"};
+static const char *const DRV_KNOB[2][4] = {{"TUNE", "DECAY", "NOISE", "LEVEL"}, {"TUNE", "DECAY", "STICK", "SWEEP"}};
+static uint32_t drd_krow(uint32_t r) { return r == DR_PERC ? dr_krow(drm_main(3)) : r; }
+static const char *drd_name(uint32_t r) { return r == DR_PERC ? DRV_NAME[drm.pvoice % 5u] : DRD_NAME[r]; }
+static const char *drd_label(uint32_t r, uint32_t k)
+{
+    if (r == DR_PERC && drm.pvoice)
+        return DRV_KNOB[drm.pvoice >= 2u][k];
+    return DRD_KNOB[r][k];
+}
 #define DR_BG RGB(8, 6, 8)
 
 /* SEL's tap: drum mode (1, the user's choice) or, as before BEAT-Z, the SCL pages (0; tests/ui_test.c's power-on, whose
@@ -41,8 +54,8 @@ static void drum_toggle(void)
  * LEVEL OFF / %, the others % of the knob */
 static void drd_fmt(char *b, uint32_t d, uint32_t k)
 {
-    int32_t v = drum_knob[d][k];
-    const char *l = DRD_KNOB[d][k];
+    int32_t v = drum_knob[drd_krow(d)][k];
+    const char *l = drd_label(d, k);
     if (str_eq(l, "TUNE") || str_eq(l, "TONE") || str_eq(l, "COLOUR") || str_eq(l, "RATIO")) {
         int32_t st = (v - 64) * 12 / 64;
         b[0] = st > 0 ? '+' : st < 0 ? '-' : ' ';
@@ -112,11 +125,18 @@ static void drum_knobs(void)
                 ui.hot_t = 40;
             }
     } else if (drm.page == 1u) {                        /* SOUND */
-        if ((s = panel_enc(EN_ALGO)) != 0 || (s = panel_enc(EN_PRESET)) != 0)
+        if ((s = panel_enc(EN_ALGO)) != 0)
             drm.row = (uint8_t)clamp((int32_t)drm.row + (s > 0 ? 1 : -1), 0, DR_N - 1);
+        if ((s = panel_enc(EN_PRESET)) != 0) {          /* the PERC row: its sound; elsewhere the row, as ALGORITHM */
+            if (drm.row == DR_PERC) {
+                drm.pvoice = (uint8_t)clamp((int32_t)drm.pvoice + (s > 0 ? 1 : -1), 0, 4);
+                ui_say("PERC IS ", DRV_NAME[drm.pvoice]);
+            } else
+                drm.row = (uint8_t)clamp((int32_t)drm.row + (s > 0 ? 1 : -1), 0, DR_N - 1);
+        }
         for (k = 0; k < 4u; k++)
             if ((s = panel_enc(EN_K1 + k)) != 0) {
-                uint8_t *v = &drum_knob[drm.row][k];
+                uint8_t *v = &drum_knob[drd_krow(drm.row)][k];
                 *v = (uint8_t)clamp((int32_t)*v + accel(EN_K1 + k, s, 127), 0, 127);
             }
     } else {                                            /* PATTERN */
@@ -305,13 +325,13 @@ static void drd_sound(void)                             /* 8 rows of 27 px at y 
             if (r == drm.row)
                 cv_rect(0, y, 240, 26, ux_mix(lc, DR_BG, 78));
             cv_rect(0, y, 4, 26, lc);
-            cv_text(8, y + 6, &AF_S, DRD_NAME[r], r == drm.row ? lc : fg);
+            cv_text(8, y + 6, &AF_S, drd_name(r), r == drm.row ? lc : fg);
             for (k = 0; k < 4u; k++) {
                 char b[8];
                 int32_t x = 84 + (int32_t)k * 39;
                 drd_fmt(b, r, k);
                 if (r == drm.row)
-                    cv_text(x, y + 1, &AF_DS, DRD_KNOB[r][k], RGB(200, 196, 200));
+                    cv_text(x, y + 1, &AF_DS, drd_label(r, k), RGB(200, 196, 200));
                 cv_text(x, y + (r == drm.row ? 13 : 6), &AF_S, b, fg);
             }
         }
@@ -393,8 +413,8 @@ static void draw_drum(void)
             drd_side();
         }
     } else if (drm.page == 1u) {
-        s0 = drm.row * 977u + drum_style;
-        for (l = 0; l < DR_N; l++)
+        s0 = drm.row * 977u + drum_style + drm.pvoice * 7919u;
+        for (l = 0; l < DRK_N; l++)
             s0 = s0 * 131u + drum_knob[l][0] + drum_knob[l][1] * 3u + drum_knob[l][2] * 7u + drum_knob[l][3] * 11u;
         s0 |= 1u;
         if (s0 != drd_sig[2]) {

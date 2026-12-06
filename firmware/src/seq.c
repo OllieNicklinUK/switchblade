@@ -656,13 +656,13 @@ static __attribute__((noinline)) void perf_key_hold(uint32_t k, int down)
     perf_hold(e, 0);
 }
 
-/* drum mode (BEAT-Z, ui_drum.c): white keys 1..8 play KICK SUB SNARE CLAP HAT OPEN HAT PERC COWBELL, as hits, not
- * recorded (noinline, as kb_global): 1 = taken */
+/* drum mode (BEAT-Z, ui_drum.c): white keys 1..8 play KICK SUB SNARE CLAP HAT OPEN HAT PERC COWBELL, 9..12 TOM LO MID
+ * HI and RIM (the 909's), as hits, not recorded (noinline, as kb_global): 1 = taken */
 static __attribute__((noinline)) int kb_drum(uint32_t k)
 {
     uint32_t p = key_place(k);
     kb_note[k] = KB_SILENT;
-    if (!key_black(k) && p < DR_N) {
+    if (!key_black(k) && p < DR_ALL) {
         drum_trig(p, 2);
         drm.hits |= 1u << p;
     }

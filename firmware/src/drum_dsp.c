@@ -28,8 +28,11 @@
  * varies its pitch +-1 % and its decay +-3 % (an LFSR), as the prototype's jit(). A main hit sounds at 0.72 (1.3
  * accented), a mirror at its LEVEL x1.1. A retrigger restarts the drum (one voice a drum: 8 at most, the hat bank one). */
 
-enum { DR_KICK, DR_SUB, DR_SNARE, DR_CLAP, DR_HAT, DR_OHAT, DR_PERC, DR_BELL, DR_N };
-#define DR_LANE(d) ((d) >> 1)                   /* main and mirror share a lane */
+enum { DR_KICK, DR_SUB, DR_SNARE, DR_CLAP, DR_HAT, DR_OHAT, DR_PERC, DR_BELL, DR_N,
+       DR_TOM_L = DR_N, DR_TOM_M, DR_TOM_H, DR_RIM, DR_ALL };   /* (2026-12-06: the 909's toms and rim, after 9W9) */
+#define DR_LANE(d) ((d) < DR_N ? (d) >> 1 : 3u) /* main and mirror share a lane; the toms and rim: PERC's */
+enum { DRK_TOMS = DR_N, DRK_RIM, DRK_N };      /* drum_knob's rows: the eight, the toms (one row for the three), the rim */
+static uint32_t dr_krow(uint32_t d) { return d < DR_N ? d : d == DR_RIM ? DRK_RIM : DRK_TOMS; }
 #define DR_STYLES 8
 
 /* the kits of the prototype's eight styles (STY[].k), in order TEKNO ACID BREAKS ELECTRO DUB RAVE TRAP JUNGLE */
@@ -53,7 +56,7 @@ static const drum_kit_t DRUM_KIT[DR_STYLES] = {
 };
 /* the knobs: 4 a drum (SOUND page), 0..127, 64 = the kit's own value */
 enum { DK_A, DK_B, DK_C, DK_D };
-static uint8_t drum_knob[DR_N][4] = {
+static uint8_t drum_knob[DRK_N][4] = {
     {64, 64, 64, 64},                           /* KICK  TUNE PUNCH DECAY CLICK */
     {64, 64, 64, 0},                            /* SUB   TUNE SWEEP DECAY LEVEL (0: the mirror off) */
     {64, 64, 64, 64},                           /* SNARE TONE SNAP DECAY NOISE DECAY */
@@ -62,6 +65,8 @@ static uint8_t drum_knob[DR_N][4] = {
     {64, 127, 64, 44},                          /* OPEN  COLOUR CHOKE DECAY LEVEL (35 %) */
     {64, 64, 64, 64},                           /* PERC  TUNE FM DECAY RATIO */
     {64, 64, 64, 0},                            /* BELL  TUNE TONE DECAY LEVEL */
+    {64, 64, 64, 64},                           /* TOMS  TUNE DECAY STICK SWEEP (the three: LO MID HI) */
+    {64, 64, 64, 64},                           /* RIM   TUNE DECAY NOISE LEVEL */
 };
 static const float DR_LANE_DRV[4] = {.45f, .30f, 0, .30f};   /* KICK SNARE PERC: the prototype's (HAT: its knob) */
 static uint8_t drum_style;                      /* the kit's style, 0..7 */
@@ -110,7 +115,7 @@ typedef struct {
     float x1, x2;                               /* a small state (the clap's burst spacing, the cowbell's 2nd stage) */
     dr_biq_t q;                                 /* its filter */
 } drum_v_t;
-static drum_v_t dv[DR_N];
+static drum_v_t dv[DR_ALL];
 static struct {                                 /* the hat bank: six squares, two band-passes, a high-pass, two VCAs */
     uint32_t ph[6], inc[6];
     dr_biq_t b1, b2, hp;
@@ -119,6 +124,7 @@ static struct {                                 /* the hat bank: six squares, tw
     uint8_t on;
 } hb;
 static const float HAT_F[6] = {205.3f, 304.4f, 369.6f, 522.7f, 540.0f, 800.0f};
+static dr_biq_t dr_rim2, dr_rimhp;              /* the rim's second band-pass (x2.286) and its high-pass */
 static uint32_t dr_lfsr = 0x1234567u;
 static inline __attribute__((always_inline)) float dr_noise(void)   /* -1 .. 1 */
 {
@@ -156,8 +162,8 @@ static uint8_t drum_lane_on;                    /* lanes with a drum sounding th
 static __attribute__((noinline)) void drum_trig(uint32_t d, uint32_t kind)
 {
     const drum_kit_t *k = &DRUM_KIT[drum_style % DR_STYLES];
-    const uint8_t *kn = drum_knob[d % DR_N];
-    drum_v_t *v = &dv[d % DR_N];
+    const uint8_t *kn = drum_knob[dr_krow(d % DR_ALL)];
+    drum_v_t *v = &dv[d % DR_ALL];
     int acc = kind == 3u;
     float g = kind == 1u ? (float)kn[DK_D] * (1.1f / 127.0f) : acc ? 1.3f : 0.72f, f, dec;
 #ifdef DRUM_TRIG_HOOK
@@ -246,6 +252,43 @@ static __attribute__((noinline)) void drum_trig(uint32_t d, uint32_t kind)
         v->bmul = v->b > 1.0f ? dr_glide(v->b, 1.0f, 0.09f) : 1.0f;
         v->a = 0.5f;
         v->amul = dr_fall(0.15f * dk_exp(kn[DK_C], 2.0f));
+        break;
+    }
+    /* the 909's toms (9W9's er99_tom909): three triangles at f, 1.5 f, 2.75 f through a diode, the pitch from f x SWEEP
+     * down over 200 / 180 / 160 ms, decays DECAY / 110 / 70 ms, an 8 ms stick of band-passed noise */
+    case DR_TOM_L:
+    case DR_TOM_M:
+    case DR_TOM_H: {
+        static const float TF[3] = {68.0f, 102.0f, 132.0f}, TS[3] = {200.0f, 180.0f, 160.0f}, TD[3] = {1700.0f, 1050.0f, 1100.0f};
+        uint32_t i = d - DR_TOM_L;
+        float fb = TF[i] * dk_exp(kn[DK_A], 1.0f) * dr_jit(0.01f);
+        v->fend = fb;
+        v->f = fb * (1.0f + 0.12f * dk_lin(kn[DK_D]));
+        v->fmul = v->f > fb ? dr_glide(v->f, fb, TS[i] * 0.001f) : 1.0f;
+        v->ph = v->ph2 = v->x1 = 0.25f;
+        v->a = 1.0f;
+        v->amul = fm_expf(-11.513f / (TD[i] * 0.001f * dk_exp(kn[DK_B], 2.0f) * dr_jit(0.03f) * FS));   /* (to 1e-5, as 9W9) */
+        v->b = 0.55f;
+        v->bmul = fm_expf(-11.513f / (0.110f * FS));
+        v->c = 0.45f;
+        v->cmul = fm_expf(-11.513f / (0.070f * FS));
+        v->x2 = 0.27f * dk_lin(kn[DK_C]);       /* the stick (9W9: attack 0.18 x 1.5) */
+        v->g = g * 0.55f * 1.6f;
+        dr_bp(&v->q, 1200.0f, 1.2f);
+        break;
+    }
+    case DR_RIM: {                              /* the 909's rim (9W9's er99_rim909): two samples of noisy impulse into
+                                                 * band-passes at TUNE and x2.286 (Q 10, their peak gain Q), a 200 ms
+                                                 * (DECAY) fall, a diode, a 120 Hz high-pass */
+        float t = 210.0f * dk_exp(kn[DK_A], 1.0f);
+        dr_bp(&v->q, t, 10.0f);
+        v->x1 = 2.0f;                           /* (the impulse's samples left) */
+        v->x2 = 0.35f * dk_lin(kn[DK_C]);       /* its noise */
+        v->a = 1.0f;
+        v->amul = fm_expf(-11.513f / (0.2f * dk_exp(kn[DK_B], 2.0f) * FS));
+        dr_bp(&dr_rim2, t * 2.286f, 11.0f);
+        dr_hp(&dr_rimhp, 120.0f, 0.707f);
+        v->g = g * dk_lin(kn[DK_D]) * 1.1f;
         break;
     }
     default: {                                  /* DR_BELL */
@@ -386,6 +429,63 @@ static __attribute__((noinline)) int drum_hats(float *o, uint32_t n)
     return hb.vc > 1e-4f || hb.vo > 1e-4f;
 }
 
+/* the 909's diode on a triangle (|x| <= 1): tanh(2 x) / tanh(2) as an odd quintic through its ends and their slopes (no
+ * divide; within 6 % at |x| = .5) */
+static inline __attribute__((always_inline)) float dr_diode2(float x)
+{
+    float z = x * x;
+    return x * (2.0746f + z * (-1.7235f + z * 0.6489f));
+}
+/* the toms: three triangles (the 909's: a phase in turns, each through the diode), the stick */
+static __attribute__((noinline)) int drum_tom(drum_v_t *v, float *o, uint32_t n)
+{
+    uint32_t i;
+    for (i = 0; i < n; i++) {
+        float f = v->f * (1.0f / FS), y;
+        v->ph += f;
+        v->ph -= (float)(int32_t)v->ph;
+        y = dr_diode2(dr_tri(v->ph)) * v->a;
+        if (v->b > 1e-4f) {
+            v->ph2 += f * 1.5f;
+            v->ph2 -= (float)(int32_t)v->ph2;
+            y += dr_diode2(dr_tri(v->ph2)) * v->b;
+            v->b *= v->bmul;
+        }
+        if (v->c > 1e-4f) {
+            v->x1 += f * 2.75f;
+            v->x1 -= (float)(int32_t)v->x1;
+            y += dr_diode2(dr_tri(v->x1)) * v->c;
+            v->c *= v->cmul;
+        }
+        if (v->x2 > 1e-4f) {                    /* the stick: 8 ms */
+            y += dr_biq(&v->q, dr_noise()) * v->x2 * 1.5f;
+            v->x2 *= 0.9721f;                   /* (exp(-11.513 / (8 ms x 44.1 kHz))) */
+        }
+        if (v->f > v->fend)
+            v->f *= v->fmul;
+        v->a *= v->amul;
+        o[i] += y * v->g;
+    }
+    return v->a > 1e-4f;
+}
+/* the rim: the impulse into its two band-passes (the second dr_rim2), a diode, the high-pass (dr_rimhp) */
+static __attribute__((noinline)) int drum_rim(drum_v_t *v, float *o, uint32_t n)
+{
+    uint32_t i;
+    for (i = 0; i < n; i++) {
+        float e = 0, y;
+        if (v->x1 > 0.0f) {
+            e = 1.0f + dr_noise() * v->x2;
+            v->x1 -= 1.0f;
+        }
+        y = (dr_biq(&v->q, e) * 60.0f + dr_biq(&dr_rim2, e) * 32.0f) * 10.0f * v->a;   /* (x Q: their peak gain Q) */
+        y = dr_tanh(1.4f * y) * 1.1259f;        /* (the 909's drive 1.4: / tanh(1.4)) */
+        o[i] += dr_biq(&dr_rimhp, y) * v->g;
+        v->a *= v->amul;
+    }
+    return v->a > 1e-4f;
+}
+
 /* the lanes' drive: gain 1 .. 10 into tanh, make-up 1.25 / g^0.55 (the prototype's laneIn[].i / .o), then the bus into
  * the mix (Q15-ish, the parts' scale: DRUM_Q at full) */
 #define DRUM_Q 28000.0f                         /* (D.1: the drums at their kits peak ~12.7 k, the parts ~16 k at LEVEL 100) */
@@ -396,14 +496,15 @@ static __attribute__((noinline)) void drum_render(int32_t *ml, int32_t *mr, uint
     for (l = 0; l < 4u; l++)
         for (i = 0; i < n; i++)
             dr_lane[l][i] = 0;
-    for (d = 0; d < DR_N; d++) {
+    for (d = 0; d < DR_ALL; d++) {
         drum_v_t *v = &dv[d];
         int on;
         if (d == DR_HAT || d == DR_OHAT || !v->on)
             continue;
         on = d <= DR_SUB ? drum_kick(v, dr_lane[0], n) : d == DR_SNARE ? drum_snare(v, dr_lane[1], n) :
              d == DR_CLAP ? drum_clap(v, dr_lane[1], n) : d == DR_PERC ? drum_perc(v, dr_lane[3], n) :
-             drum_bell(v, dr_lane[3], n);
+             d == DR_BELL ? drum_bell(v, dr_lane[3], n) : d == DR_RIM ? drum_rim(v, dr_lane[3], n) :
+             drum_tom(v, dr_lane[3], n);
         v->on = (uint8_t)on;
         lanes |= 1u << DR_LANE(d);
     }
@@ -429,7 +530,7 @@ static __attribute__((noinline)) void drum_render(int32_t *ml, int32_t *mr, uint
     }
     drum_lane_on = (uint8_t)lanes;
     drum_busy = 0;
-    for (d = 0; d < DR_N; d++)
+    for (d = 0; d < DR_ALL; d++)
         drum_busy |= dv[d].on;
     drum_busy |= hb.on;
 }

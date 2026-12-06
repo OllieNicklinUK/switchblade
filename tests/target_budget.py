@@ -38,7 +38,7 @@ FUNCS = ["obx_render", "obx_render_f", "obx_render_p4", "obx_render_x",   # OB-Z
          "rev_room", "rev_spring", "rev_hall", "rev_side_mix",   # the reverb bus (fx.c): REVERB TYPE ROOM / SPRING / HALL (and its stereo)
          "track_insert", "ins_drive", "ins_swept",          # the per-track INSERT (fx.c, 1.5), while a TYPE plays
          "track_dist",                                      # the per-track DIST (fx.c, FX.1), while P_DIST is up
-         "drum_render", "drum_kick", "drum_snare", "drum_clap", "drum_perc", "drum_bell", "drum_hats",   # BEAT-Z (drum_dsp.c):
+         "drum_render", "drum_kick", "drum_snare", "drum_clap", "drum_perc", "drum_bell", "drum_hats", "drum_tom", "drum_rim",   # BEAT-Z:
                                                     # the bus and each voice while sounding (float: FPU opcodes invisible, it
                                                     # guards the loops and divides)
          "drum_clock"]                                      # .. its 1/16s (drum.c), each block while playing

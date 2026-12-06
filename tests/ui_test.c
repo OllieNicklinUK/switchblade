@@ -8479,6 +8479,21 @@ static int test_drum_mode(void)
         frame();
         bad += check("drums SOUND: ALGORITHM the drum (SUB), KNOB 3 its DECAY", drm.row == DR_SUB && drum_knob[DR_SUB][DK_C] > v);
     }
+    {   /* the PERC row: PRESETS its sound (2026-12-06: the 909's toms and rim), the knobs that sound's */
+        uint8_t v;
+        drm.row = DR_PERC;
+        drm.pvoice = 0;
+        turn(EN_PRESET, 1);
+        turn(EN_PRESET, 1);
+        v = drum_knob[DRK_TOMS][DK_A];
+        turn(EN_K1, 2);
+        frame();
+        ok = drm.pvoice == 2u && drm.row == DR_PERC && drum_knob[DRK_TOMS][DK_A] > v && msg_is("PERC IS TOM LO");
+        turn(EN_PRESET, -1);
+        turn(EN_PRESET, -1);
+        bad += check("drums SOUND: on PERC, PRESETS its sound (TOM LO), KNOB 1 the toms' TUNE; back to PERC", ok && !drm.pvoice);
+        drum_knob[DRK_TOMS][DK_A] = 64;
+    }
     /* PATTERN */
     press(B_OCTUP); frame();
     drum_style = 0;
@@ -8499,11 +8514,14 @@ static int test_drum_mode(void)
     drm.hits = 0;
     key_down(white(0)); key_up(white(0));
     key_down(white(2)); key_up(white(2));
+    key_down(white(8)); key_up(white(8));
+    key_down(white(11)); key_up(white(11));
     ok = (drm.hits & (1u << DR_KICK)) && (drm.hits & (1u << DR_SNARE)) && !trk[0].v[0].active;
+    ok &= (drm.hits & (1u << DR_TOM_L)) && (drm.hits & (1u << DR_RIM));
     key_down(black(2)); frame(); key_up(black(2)); frame();
     key_down(black(8)); frame(); key_up(black(8)); frame();
     ok &= drm.lock[2] && drm.lxy[2][0] == drm.x && drm.mute[1];
-    bad += check("drums keys: white 1 / 3 play KICK / SNARE (no synth note); black 3 locks HAT, black 9 mutes SNARE", ok);
+    bad += check("drums keys: white 1 / 3 / 9 / 12 play KICK / SNARE / TOM LO / RIM (no synth note); black 3 locks HAT, 9 mutes SNARE", ok);
     drm.lock[2] = 0; drm.mute[1] = 0;
     /* every page draws; HOME leaves */
     for (ok = 1, pg = 0; pg < 3u; pg++) {
