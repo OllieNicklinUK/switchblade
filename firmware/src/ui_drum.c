@@ -4,7 +4,8 @@
  * SEL (the button by FX: B_SCL) toggles it, back to the screen it left; OCT+ / OCT- go round MAP -> SOUND -> PATTERN
  * (OCT- on MAP leaves); HOME, a page button or a layer's tap (FX GLO EDIT SEQ SAVE) leaves it and acts as ever; PLAY,
  * REC as ever. SEL held is still the SCL layer (the key, the scale, the chord). The parts play on underneath.
- *   MAP      KNOB 1..4 the densities of KICK SNARE HAT PERC (0 at power-on: silent until turned up); PRESETS X,
+ *   MAP      KNOB 1..4 the densities of KICK SNARE HAT PERC (0 at power-on: silent until turned up), drawn as knobs
+ *            along the top, the map below (the prototype's layout, the user's: 2026-12-06); PRESETS X,
  *            ALGORITHM Y (clockwise: up the map, the snare more syncopated); SELECT the drums' level.
  *   SOUND    ALGORITHM (or PRESETS) the drum; KNOB 1..4 its four (drum_dsp.c drum_knob: the user's sets).
  *   PATTERN  PRESETS the style (stopped: at once; playing: at the next bar); KNOB 1 CYCLE 1 2 4, 2 FILL, 3 SHUFFLE
@@ -105,8 +106,11 @@ static void drum_knobs(void)
         if ((s = panel_enc(EN_ALGO)) != 0)
             drm.y = (uint8_t)clamp((int32_t)drm.y - (s > 0 ? 1 : -1), 0, 15);
         for (k = 0; k < DRL_N; k++)
-            if ((s = panel_enc(EN_K1 + k)) != 0)
+            if ((s = panel_enc(EN_K1 + k)) != 0) {
                 drm.dens[k] = (uint8_t)clamp((int32_t)drm.dens[k] + accel(EN_K1 + k, s, 100), 0, 100);
+                ui.hot_col = (uint8_t)k;                /* (its knob marked a moment: drd_knobs) */
+                ui.hot_t = 40;
+            }
     } else if (drm.page == 1u) {                        /* SOUND */
         if ((s = panel_enc(EN_ALGO)) != 0 || (s = panel_enc(EN_PRESET)) != 0)
             drm.row = (uint8_t)clamp((int32_t)drm.row + (s > 0 ? 1 : -1), 0, DR_N - 1);
@@ -177,78 +181,118 @@ static void drum_input(uint32_t *lytap, uint32_t home, uint32_t *pressed, uint32
 }
 
 /* ---------------------------------------------------------------- the screen --- */
-static uint32_t drd_sig[4];
+static uint32_t drd_sig[5];
 static uint16_t drd_heat_col(uint32_t v)                /* the style's three-colour ramp at v (0..255) */
 {
     const uint16_t *c = DRS_COL[drum_style % DR_STYLES];
     return v < 128u ? ux_mix(c[5], c[6], (int32_t)(v * 100u / 128u)) : ux_mix(c[6], c[7], (int32_t)((v - 128u) * 100u / 127u));
 }
-static void drd_map(void)                               /* 192 x 192 at (0, 24): two canvases of 96 rows */
+/* MAP (the prototype's layout): the four densities as knobs along the top (56 px at y 24), the map below it (160 x 160,
+ * 10 px cells, at (0, 80)), and on its right the style, X / Y, the bar and its 16 steps (80 x 160 at (160, 80)) */
+static void drd_knobs(void)
+{
+    const uint16_t *c = DRS_COL[drum_style % DR_STYLES];
+    uint32_t k;
+    cv_begin(240, 56, RGB(22, 20, 24));
+    cv_rect(0, 55, 240, 1, RGB(60, 56, 62));
+    for (k = 0; k < DRL_N; k++) {
+        int32_t cx = 30 + 60 * (int32_t)k, cy = 34, x8 = cx * 8, y8 = cy * 8, a = rk_angle(drm.dens[k], 0, 100);
+        uint16_t lc = drm.mute[k] ? RGB(90, 84, 88) : c[1u + k];
+        char b[16];
+        str_cpy(b, DRL_NAME[k], sizeof b);
+        str_cpy(b + str_len(b), " ", 2);
+        fmt_int(b + str_len(b), drm.dens[k]);
+        cv_text_in(cx - 30, 2, 60, &AF_DS, b, lc, RGB(22, 20, 24));
+        cv_disc(x8, y8, 148, RGB(12, 10, 13));          /* the well, the track, the density */
+        cv_arc(x8, y8, 142, 122, 225, 495, RGB(44, 40, 46));
+        if (drm.dens[k])
+            cv_arc(x8, y8, 142, 122, 225, a, lc);
+        if (ui.hot_t && ui.hot_col == k)                /* the knob just turned */
+            cv_arc(x8, y8, 158, 150, a - 30, a + 30, ux_mix(lc, RGB(255, 255, 255), 30));
+        rk_knob(cx, cy, 28, a);
+    }
+    cv_blit(0, 24);
+}
+/* the map's heat at a pixel (160 x 160, 10 a cell): between the cells' centres, bilinear (the prototype's smoothing),
+ * but blocks for ACID and TRAP (its dots and hex styles drew them so) */
+static uint32_t drd_heat_at(int32_t px, int32_t py)
+{
+    int32_t fx = px * 16 - 75, fy = py * 16 - 75, x0, y0, u, v, x1, y1, a, b, c, d;   /* (1/16 of a cell, from centre 0) */
+    if (drum_style == 1u || drum_style == 6u)
+        return drm_heat[(uint32_t)(py / 10) * 16u + (uint32_t)(px / 10)];
+    fx = clamp(fx, 0, 15 * 160);
+    fy = clamp(fy, 0, 15 * 160);
+    x0 = fx / 160;
+    y0 = fy / 160;
+    u = fx % 160;
+    v = fy % 160;
+    x1 = x0 < 15 ? x0 + 1 : 15;
+    y1 = y0 < 15 ? y0 + 1 : 15;
+    a = drm_heat[y0 * 16 + x0];
+    b = drm_heat[y0 * 16 + x1];
+    c = drm_heat[y1 * 16 + x0];
+    d = drm_heat[y1 * 16 + x1];
+    a = a * (160 - u) + b * u;
+    c = c * (160 - u) + d * u;
+    return (uint32_t)((a * (160 - v) + c * v) / (160 * 160));
+}
+static void drd_map(void)                               /* 160 x 160 at (0, 80): two canvases of 80 rows */
 {
     const uint16_t *c = DRS_COL[drum_style % DR_STYLES];
     uint32_t h, x, y, l;
     for (h = 0; h < 2u; h++) {
-        cv_begin(240, 96, DR_BG);
-        for (y = 0; y < 8u; y++)
-            for (x = 0; x < 16u; x++)
-                cv_rect((int32_t)x * 12, (int32_t)y * 12, 12, 12, drd_heat_col(drm_heat[(h * 8u + y) * 16u + x]));
+        cv_begin(160, 80, DR_BG);
+        for (y = 0; y < 80u; y++)
+            for (x = 0; x < 160u; x++)
+                cv_rect((int32_t)x, (int32_t)y, 1, 1, drd_heat_col(drd_heat_at((int32_t)x, (int32_t)(h * 80u + y))));
         for (l = 0; l < DRL_N; l++)                     /* the locked lanes, their squares */
             if (drm.lock[l] && drm.lxy[l][1] / 8u == h)
-                cv_frame(drm.lxy[l][0] * 12 + 2, (drm.lxy[l][1] % 8u) * 12 + 2, 8, 8, c[1u + l]);
+                cv_frame(drm.lxy[l][0] * 10 + 1, (drm.lxy[l][1] % 8u) * 10 + 1, 8, 8, c[1u + l]);
         if (drm.y / 8u == h) {                          /* the puck */
-            int32_t px = drm.x * 12, py = (drm.y % 8u) * 12;
-            cv_frame(px, py, 12, 12, RGB(255, 255, 255));
-            cv_disc((px + 6) * 8, (py + 6) * 8, 4 * 8, RGB(240, 242, 246));
+            int32_t px = drm.x * 10, py = (drm.y % 8u) * 10;
+            cv_disc((px + 5) * 8, (py + 5) * 8, 44, c[4u]);   /* (a ring in the style's fourth lane colour) */
+            cv_disc((px + 5) * 8, (py + 5) * 8, 30, RGB(240, 242, 246));
         }
-        {   /* the right column: the style, X / Y, the four densities as meters */
-            char b[24];
-            if (h == 0u) {
-                cv_text(196, 2, &AF_S, DRS_NAME[drum_style % DR_STYLES], c[0]);
-                str_cpy(b, "X", 4);
-                fmt_int(b + 1, drm.x + 1);
-                cv_text(196, 18, &AF_S, b, RGB(200, 200, 205));
-                str_cpy(b, "Y", 4);
-                fmt_int(b + 1, 16 - drm.y);
-                cv_text(220, 18, &AF_S, b, RGB(200, 200, 205));
-            }
-            for (l = 0; l < DRL_N; l++) {               /* meters: 60 px tall, rows 36 .. 96 + 0 .. 60 of the second */
-                int32_t x0 = 196 + (int32_t)l * 11, full = 120, n = drm.dens[l] * full / 100, top = 36;
-                int32_t y0 = top - (int32_t)h * 96, fy = y0 + full - n;
-                cv_rect(x0, y0, 8, full, drm.mute[l] ? RGB(40, 30, 34) : ux_mix(c[1u + l], DR_BG, 80));
-                cv_rect(x0, fy, 8, n, drm.mute[l] ? RGB(90, 80, 84) : c[1u + l]);
-            }
-            if (h == 1u)
-                for (l = 0; l < DRL_N; l++) {
-                    fmt_int(b, drm.dens[l]);
-                    cv_text(194 + (int32_t)l * 11, 62, &AF_DS, l == 0u ? "K" : l == 1u ? "S" : l == 2u ? "H" : "P", c[1u + l]);
-                    (void)b;
-                }
-        }
-        cv_blit(0, 24u + h * 96u);
+        cv_blit(0, 80u + h * 80u);
     }
 }
-static void drd_strip(void)                             /* the bar now: 16 steps x 4 lanes, 24 px at y 216 */
+static void drd_side(void)                              /* 80 x 160 at (160, 80): the style, X / Y, the bar, its steps */
 {
     const uint16_t *c = DRS_COL[drum_style % DR_STYLES];
     uint32_t s, l;
-    cv_begin(240, 24, DR_BG);
-    for (s = 0; s < 16u; s++)
+    char b[16];
+    cv_begin(80, 160, DR_BG);
+    cv_rect(0, 0, 1, 160, RGB(50, 44, 50));
+    cv_text(6, 4, &AF_S, DRS_NAME[drum_style % DR_STYLES], c[0]);
+    if (drm.pend_style < DR_STYLES) {                   /* (the next bar's) */
+        cv_text(6, 20, &AF_DS, "NEXT", RGB(160, 150, 156));
+        cv_text(32, 20, &AF_DS, DRS_NAME[drm.pend_style], DRS_COL[drm.pend_style][0]);
+    }
+    str_cpy(b, "X ", 4);
+    fmt_int(b + 2, drm.x + 1);
+    cv_text(6, 40, &AF_S, b, RGB(210, 206, 210));
+    str_cpy(b, "Y ", 4);
+    fmt_int(b + 2, 16 - drm.y);
+    cv_text(44, 40, &AF_S, b, RGB(210, 206, 210));
+    str_cpy(b, "BAR ", 6);
+    fmt_int(b + 4, drm.bar + 1);
+    str_cpy(b + str_len(b), "/", 2);
+    fmt_int(b + str_len(b), drm.cycle);
+    cv_text(6, 62, &AF_S, b, RGB(170, 162, 168));
+    for (s = 0; s < 16u; s++)                           /* the bar: 16 steps x 4 lanes, 5 x 7 px, from y 86 */
         for (l = 0; l < DRL_N; l++) {
             uint32_t r = drm.pat[l][s];
             uint16_t col = r == 3u ? c[1u + l] : r == 2u ? ux_mix(c[1u + l], DR_BG, 35) : r == 1u ? ux_mix(c[1u + l], DR_BG, 70) :
-                           (s & 3u) ? RGB(26, 20, 24) : RGB(42, 32, 36);
-            cv_rect((int32_t)s * 15 + 1, (int32_t)l * 6, 13, 5, drm.mute[l] && r ? RGB(70, 60, 64) : col);
+                           (s & 3u) ? RGB(26, 20, 24) : RGB(44, 34, 38);
+            cv_rect((int32_t)s * 5, 86 + (int32_t)l * 8, 4, 7, drm.mute[l] && r ? RGB(70, 60, 64) : col);
         }
     if (song.playing)
-        cv_frame(drm.step * 15, 0, 15, 24, RGB(255, 255, 255));
-    {
-        char b[16] = "BAR ";
-        fmt_int(b + 4, drm.bar + 1);
-        str_cpy(b + str_len(b), "/", 2);
-        fmt_int(b + str_len(b), drm.cycle);
-        (void)b;
-    }
-    cv_blit(0, 216);
+        cv_frame((int32_t)drm.step * 5 - 1, 84, 6, 35, RGB(255, 255, 255));
+    for (l = 0; l < DRL_N; l++)                         /* the locks and mutes, a word each */
+        if (drm.lock[l] || drm.mute[l]) {
+            cv_text(6 + (int32_t)(l & 1u) * 38, 124 + (int32_t)(l >> 1) * 16, &AF_DS, drm.mute[l] ? "MUTE" : "LOCK", c[1u + l]);
+        }
+    cv_blit(160, 80);
 }
 static void drd_sound(void)                             /* 8 rows of 27 px at y 24: the drum on the knobs bright */
 {
@@ -320,22 +364,33 @@ static void draw_drum(void)
         memset(drd_sig, 0, sizeof drd_sig);
     if (drm.page == 0u) {
         drum_heat();
-        s0 = drum_style * 7919u + drm.x * 131u + drm.y * 17u + drm_heat_sig;
+        s0 = drum_style * 7919u + (ui.hot_t ? ui.hot_col + 1u : 0u) * 104729u;
         for (l = 0; l < DRL_N; l++)
-            s0 = s0 * 33u + drm.dens[l] + drm.mute[l] * 1000u + drm.lock[l] * (drm.lxy[l][0] * 16u + drm.lxy[l][1] + 3000u);
+            s0 = s0 * 131u + drm.dens[l] + drm.mute[l] * 1000u;
         s0 |= 1u;
         if (s0 != drd_sig[0]) {
             drd_sig[0] = s0;
+            drd_knobs();
+        }
+        s0 = drum_style * 7919u + drm.x * 131u + drm.y * 17u + drm_heat_sig;
+        for (l = 0; l < DRL_N; l++)
+            s0 = s0 * 33u + drm.lock[l] * (drm.lxy[l][0] * 16u + drm.lxy[l][1] + 3000u);
+        s0 |= 1u;
+        if (s0 != drd_sig[3]) {
+            drd_sig[3] = s0;
             drd_map();
         }
-        s1 = drm.step * 7u + song.playing * 131u + drm.bar * 1031u + drum_style;
-        for (l = 0; l < DRL_N; l++)
+        s1 = drm.step * 7u + song.playing * 131u + drm.bar * 1031u + drum_style + drm.x * 9973u + drm.y * 337u + drm.cycle +
+             drm.pend_style * 65537u;
+        for (l = 0; l < DRL_N; l++) {
+            s1 = s1 * 3u + drm.mute[l] + drm.lock[l] * 2u;
             for (s = 0; s < 16u; s++)
-                s1 = s1 * 5u + drm.pat[l][s] + drm.mute[l];
+                s1 = s1 * 5u + drm.pat[l][s];
+        }
         s1 |= 1u;
         if (s1 != drd_sig[1]) {
             drd_sig[1] = s1;
-            drd_strip();
+            drd_side();
         }
     } else if (drm.page == 1u) {
         s0 = drm.row * 977u + drum_style;
@@ -345,15 +400,13 @@ static void draw_drum(void)
         if (s0 != drd_sig[2]) {
             drd_sig[2] = s0;
             drd_sound();
-            lcd_fill(0, 240u - 24u, 240, 24, DR_BG);
         }
     } else {
         s0 = (drum_style * 9u + drm.pend_style) * 131u + drm.cycle * 7u + drm.fill * 3u + drm.shuffle * 101u + drm.chaos * 1009u;
         s0 |= 1u;
-        if (s0 != drd_sig[3]) {
-            drd_sig[3] = s0;
+        if (s0 != drd_sig[4]) {
+            drd_sig[4] = s0;
             drd_pattern();
-            lcd_fill(0, 240u - 24u, 240, 24, DR_BG);
         }
     }
     (void)DRP_NAME;
