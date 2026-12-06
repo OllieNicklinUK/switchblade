@@ -656,6 +656,19 @@ static __attribute__((noinline)) void perf_key_hold(uint32_t k, int down)
     perf_hold(e, 0);
 }
 
+/* drum mode (BEAT-Z, ui_drum.c): white keys 1..8 play KICK SUB SNARE CLAP HAT OPEN HAT PERC COWBELL, as hits, not
+ * recorded (noinline, as kb_global): 1 = taken */
+static __attribute__((noinline)) int kb_drum(uint32_t k)
+{
+    uint32_t p = key_place(k);
+    kb_note[k] = KB_SILENT;
+    if (!key_black(k) && p < DR_N) {
+        drum_trig(p, 2);
+        drm.hits |= 1u << p;
+    }
+    return 1;
+}
+
 /* .. a key's edge on GLOBAL (noinline: the ISR's key loop keeps its size, target_budget.py): 1 = taken */
 static __attribute__((noinline)) int kb_global(uint32_t k, int down)
 {
@@ -777,6 +790,8 @@ static void keyboard_block(void)
                 continue;
             }
             if (!lay && song.grid == 3u && kb_global(k, 1))   /* GLOBAL (rev 7): a white key holds its effect */
+                continue;
+            if (!lay && song.grid == 4u && kb_drum(k))  /* BEAT-Z (drum mode): white keys 1..8 play the drums */
                 continue;
             if (lay) {                            /* a layer's button held (or locked): the key is the layer's */
                 kb_note[k] = KB_SILENT;           /* (ui_layer.c), with FX an effect (perform.c) */
@@ -905,6 +920,7 @@ static void seq_stop(void)
     uint32_t i;
     song.playing = 0;
     scn_arm = scn_due = 0;                         /* (a queued scene: scene.c applies it at once, stopped) */
+    drum_stop();                                   /* (BEAT-Z: a shuffled 1/16 waiting: none) */
     cin_left = 0;                                  /* (a count-in: cancelled, nothing recorded) */
     cin_flush = 0;
     memset(cin_n, 0, sizeof cin_n);
@@ -1299,7 +1315,7 @@ static uint8_t clk_blk_ok;
 /* the metronome's beat: adv samples on while the transport runs (click.c sounds it in this block) */
 static void click_tick(uint32_t adv)
 {
-    uint32_t p = div_samples(2), beat = 0;
+    uint32_t p = div_samples(2), beat = 0, entered = 0xFFu;
     clk_blk_ok = 1;
     clk_blk_adv = adv;
     if (clk_pos == CLK_START) {
@@ -1310,6 +1326,7 @@ static void click_tick(uint32_t adv)
         clk_blk_step = 15;
         clk_blk_adv = p;
         beat = 2;
+        entered = 0;
     } else {
         clk_blk_pos = clk_pos;
         clk_blk_step = clk_step;
@@ -1318,10 +1335,12 @@ static void click_tick(uint32_t adv)
             clk_pos -= p;
             clk_step = (clk_step + 1u) & 15u;
             clk_bar += !clk_step;
+            entered = clk_step;
             if (!(clk_step & 3u))
                 beat = clk_step ? 1u : 2u;
         }
     }
+    drum_clock(adv, entered, entered ? clk_pos : 0u, clk_bar, p);   /* BEAT-Z (drum.c): its 1/16s are these */
     if (beat && click_wanted())
         click_req = (uint8_t)beat;
 }

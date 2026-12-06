@@ -209,3 +209,23 @@ Install `build/2.1-test4-site`. The Syntakt into the TRS jack.
 - [ ] Leave it running 5 minutes: no drift.
 - [ ] Change the Syntakt's tempo while playing: the FM-1 follows and stays locked.
 - [ ] If it is consistently a hair late against the Syntakt, set that MIDI track's delay/latency on the Syntakt by ~6 ms.
+
+## 11. Build 2.1-test5 (BEAT-Z drum mode, first look)
+
+Install `build/2.1-test5-site`. The drums are silent until you turn them up; nothing is saved yet (D.3).
+
+- [ ] SEL (by FX): drum mode, the MAP. SEL again: back where you were. SEL held: the SCL layer as before.
+- [ ] PLAY, then turn KNOB 1 (KICK) up: a kick pattern; KNOB 2 SNARE, 3 HAT, 4 PERC. The step strip at the bottom
+      follows the playhead.
+- [ ] PRESETS moves the puck right (the kick syncopates), ALGORITHM up (the snare syncopates). The map's colour
+      shows how busy each position is.
+- [ ] OCT+: SOUND. ALGORITHM picks a drum, KNOB 1..4 its four (snare: TONE SNAP DECAY NOISE DECAY). The mirror
+      sounds (SUB CLAP OPEN HAT COWBELL) play between the main hits while their LEVEL is up.
+- [ ] OCT+: PATTERN. PRESETS the style (while playing it changes at the next bar), KNOB 1 CYCLE, 2 FILL,
+      3 SHUFFLE, 4 CHAOS.
+- [ ] Keys: white 1..8 play each drum; black 1..4 lock a lane where it is, 5 random position, 6 random densities,
+      7 a fill now, 8..11 mute the lanes.
+- [ ] With the Syntakt's clock (CLOCK TRS): the drums lock to it.
+- [ ] The synth parts play on underneath; listen for CPU trouble (clicks, dropouts) with four busy parts and all
+      eight drums.
+- [ ] SELECT in drum mode: the drums' level. Too loud or too quiet against the parts?

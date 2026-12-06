@@ -291,6 +291,7 @@ static uint32_t div_samples(uint32_t div)
 
 #include "perform.c"                                 /* the FX hold layer's effects (the master) */
 #include "drum_dsp.c"                                /* BEAT-Z's eight drums, their own bus (drum-mode.md D.0) */
+#include "drum.c"                                    /* .. and their pattern engine (D.1) */
 #include "click.c"                                   /* the metronome's click (after the master: audio.c) */
 
 /* the delay's TIME (params.c N_DTIME): N_DIV's ten (div_samples), then 1.5.1's dotted 1/8D 1/16D 1/4D (10, 11, 12: 3/4,

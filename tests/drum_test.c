@@ -9,6 +9,10 @@
  *            the pattern can ask), its first 50 ms after a hit on all eight (the peak), and against the dearest mix of
  *            the parts (regress.c cpu/mix/worst8) and a JUNO voice (the plan's yardstick: well under one).
  *   demos    with a directory: per style, each drum alone and a 2-bar groove, as WAV (44.1 kHz, 16 bit, mono). */
+#include <stdint.h>
+/* each drum hit (drum_dsp.c DRUM_TRIG_HOOK): the drum and the block it came in (th_now, the test's sample) */
+static uint32_t th_n, th_t[512], th_d[512], th_now;
+#define DRUM_TRIG_HOOK(d_, k_) (th_n < 512u ? (th_t[th_n] = th_now, th_d[th_n++] = (d_)) : 0u)
 #define main hostsim_main
 #include "host_pins.h"
 #include "hostsim.c"
@@ -196,6 +200,128 @@ int main(int argc, char **argv)
         snprintf(what, sizeof what, "cost: the peak, all 8 at once (%.0f / sample, %.1f JUNO voices), under 10 %% of worst8 (5987)",
                  peak, peak / 400.0);
         bad += check(what, peak > 0 && peak < 598.7);
+    }
+    {   /* D.1: the pattern rules (drum-mode.md 10), every style, every cell, densities 0..100 in 5s, no chaos */
+        uint32_t st, c, dd, kick = 1, sn = 1, mono = 1, mir = 1, det = 1, cnt, last;
+        uint8_t o[16], o2[16], om[16];
+        for (st = 0; st < DR_STYLES; st++)
+            for (c = 0; c < 256u; c++) {
+                uint32_t px = c & 15u, py = c >> 4, l;
+                for (l = 0; l < 4u; l++) {
+                    last = 0;
+                    for (dd = 0; dd <= 100u; dd += 5u) {
+                        drum_gen(o, l, st, px, py, 0, 0, dd, 0);
+                        for (cnt = 0, i = 0; i < 16u; i++)
+                            cnt += o[i] >= 2u;
+                        mono &= cnt >= last;
+                        last = cnt;
+                        if (l == 0u)
+                            kick &= dd ? o[0] >= 2u : cnt == 0u;
+                        if (l == 1u && dd) {
+                            if (cnt == 1u)
+                                sn &= o[4] >= 2u;
+                            else
+                                sn &= o[4] >= 2u && o[12] >= 2u;
+                        }
+                        drum_gen(om, l, st, px, py, 0, 0, dd, 1);   /* with the mirror */
+                        for (i = 0; i < 16u; i++)
+                            mir &= (om[i] >= 2u) == (o[i] >= 2u);   /* (a mirror never on a main hit, the mains alike) */
+                        drum_gen(o2, l, st, px, py, 0, 0, dd, 0);
+                        det &= !memcmp(o, o2, 16);
+                    }
+                }
+            }
+        bad += check("pattern: the kick on step 1 at every density above 0, none at 0 (8 styles x 256 cells x 0..100 %)", (int)kick);
+        bad += check("pattern: the snare's first hit on step 5, two or more always 5 and 13", (int)sn);
+        bad += check("pattern: hits never fewer as the density rises; the same pattern every time (no chaos)", mono && det);
+        bad += check("pattern: a mirror never on a main hit, the main hits the same with it", (int)mir);
+    }
+    {   /* a lock: the lane keeps its pattern while the map moves */
+        uint8_t a[16];
+        drm.dens[2] = 60;
+        drm.lock[2] = 1;
+        drm.lxy[2][0] = 5;
+        drm.lxy[2][1] = 9;
+        drm.x = 0; drm.y = 15;
+        drum_bar(0);
+        memcpy(a, drm.pat[2], 16);
+        drm.x = 15; drm.y = 0;
+        drum_bar(0);
+        ok = !memcmp(a, drm.pat[2], 16);
+        drm.lock[2] = 0;
+        drum_bar(0);
+        ok &= memcmp(a, drm.pat[2], 16) != 0;
+        drm.dens[2] = 0;
+        bad += check("lock: a locked lane's pattern holds while X, Y move; unlocked it follows", (int)ok);
+    }
+    {   /* playback through the sequencer: TEKNO bottom-left (straight), kick 40 %: four on the floor, one bar */
+        uint32_t t, six;
+        int32_t o[2 * CTL];
+        host_tracks_init();
+        drum_reset();
+        drum_style = 0;
+        drm.x = 0; drm.y = 15;
+        drm.dens[0] = 40; drm.dens[1] = drm.dens[2] = drm.dens[3] = 0;
+        drm.shuffle = 50;
+        drm.chaos = 0;
+        drm.cycle = 1;
+        song.g[G_BPM] = 120;
+        six = div_samples(2);
+        th_n = 0;
+        transport_req = 1;
+        for (t = 0; t < 16u * six + CTL; t += CTL) {
+            th_now = t;
+            mix_block(o, CTL);
+        }
+        transport_req = 2;
+        mix_block(o, CTL);
+        {
+            uint32_t t0 = 0;
+            for (ok = 1, i = 0, k = 0; i < th_n; i++)
+                if (th_d[i] == DR_KICK) {
+                    int32_t e;
+                    if (!k)
+                        t0 = th_t[i];
+                    if (th_t[i] - t0 >= 16u * six - CTL)
+                        break;                          /* (one bar) */
+                    e = (int32_t)(th_t[i] - t0) - (int32_t)(4u * k * six);   /* (from the first: steps 1 5 9 13) */
+                    ok &= e > -(int32_t)CTL && e < (int32_t)CTL;
+                    k++;
+                }
+        }
+        snprintf(what, sizeof what, "playback: TEKNO straight, kick 40 %%: %u kicks in a bar, on steps 1 5 9 13 (within a block)", k);
+        bad += check(what, ok && k == 4u);
+        /* shuffle 75 %: the odd 1/16s half a 1/16 late */
+        drm.dens[0] = 0; drm.dens[2] = 100; drm.shuffle = 75;
+        th_n = 0;
+        transport_req = 1;
+        for (t = 0; t < 4u * six; t += CTL) {
+            th_now = t;
+            mix_block(o, CTL);
+        }
+        transport_req = 2;
+        mix_block(o, CTL);
+        {
+            uint32_t t0 = 0, ne = 0, no = 0, n = 0;
+            for (ok = 1, i = 0; i < th_n; i++)
+                if (th_d[i] == DR_HAT) {
+                    uint32_t r;
+                    if (!n++)
+                        t0 = th_t[i];
+                    r = (th_t[i] - t0) % six;           /* (on the 1/16: even; half one late: odd) */
+                    if (r < CTL || r > six - CTL)
+                        ne++;
+                    else if (r + CTL > six / 2u && r < six / 2u + CTL)
+                        no++;
+                    else {
+                        ok = 0;
+                        printf("drum:   hat at %u: %u into its 1/16 of %u\n", th_t[i] - t0, r, six);
+                    }
+                }
+            ok &= ne >= 2u && no >= 2u;
+        }
+        bad += check("playback: SHUFFLE 75 %: the odd 1/16s half a 1/16 late, the even on time (hats at 100 %)", (int)ok);
+        drm.shuffle = 54; drm.dens[2] = 0; drm.cycle = 4;
     }
     if (argc > 1) {                                 /* the demos */
         uint32_t six = (uint32_t)(FS * 60.0 / 128.0 / 4.0), t;

@@ -2,6 +2,7 @@
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 /* Felucca UI input: LEDs, knobs and buttons, SEQ step entry, panel setup. */
 #include "ui_name.c"                                    /* NAME: naming user presets and projects */
+static void drum_input(uint32_t *lytap, uint32_t home, uint32_t *pressed, uint32_t notes);   /* (ui_drum.c, below) */
 /* ----------------------------------------------------------- LEDs --- */
 /* The LED picture is built off-line and copied one byte per column: clearing
  * and relighting would let the 10 kHz scan catch the dark gap and flicker. */
@@ -1632,6 +1633,7 @@ static void ui_input(void)
         enc_drop();
         return;
     }
+    drum_input(&lytap, home, &pressed, notes);          /* BEAT-Z drum mode (ui_drum.c): SEL, its pages, knobs, keys */
     if (lytap)                                          /* a layer's button acts on release (held: the layer; SEQ's */
         layer_tap(lytap);                               /* on every page since 1.2, its tap the SEQ pages) */
     if (home == BT_TAP)                                 /* HOME acts on release: a hold opens the menu */
@@ -1882,3 +1884,5 @@ timeout:
     ui.force = 1;
     ui_message("SETUP CANCELLED");
 }
+
+#include "ui_drum.c"                                    /* BEAT-Z drum mode: its pages, input and screens */

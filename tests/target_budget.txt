@@ -18,7 +18,7 @@ jpz_render 364
 cz_render 113
 cz_wave 18
 slicer_track 557
-fm1_alnk0_irq 30886
+fm1_alnk0_irq 35375
 fm1_timer5_irq 35390
 click_render 30
 mod_begin 169
@@ -40,3 +40,11 @@ track_insert 3
 ins_drive 277
 ins_swept 230
 track_dist 56
+drum_render 1187
+drum_kick 2270
+drum_snare 338
+drum_clap 184
+drum_perc 170
+drum_bell 165
+drum_hats 1037
+drum_clock 0

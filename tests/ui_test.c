@@ -207,6 +207,9 @@ static void ui_power_on(void)
         if (TRK_DEF[i][2])
             load_pat16(t, PATTERNS[TRK_DEF[i][2] - 1u].note, PATTERNS[TRK_DEF[i][2] - 1u].flags);
         ui_bars = 4;                              /* (BARS: 4 at power-on, the default pattern four times) */
+        sel_drums = 0;                            /* (SEL's tap the SCL pages, as these checks were written for; drum mode:
+                                                   * test_drum_mode) */
+        drm.on = 0;
         (void)bars_fit(t, ui_bars);
         pat_sig[i] = steps_sig(t);
         pat_last[i] = TRK_DEF[i][2];
@@ -8377,6 +8380,95 @@ static int test_help(void)
  * (t->slide_glide, seq.c) and step 1 as an accent (velocity 127) */
 /* the plan 2026-12-03 Phase 2: OCT+ held + KNOB 1 = the tempo (ui_input.c oct_tempo) */
 static int oct_k1(int32_t n) { int16_t b = song.g[G_BPM]; btn_down(B_OCTUP); frame(); turn(EN_K1, n); return song.g[G_BPM] - b; }
+/* BEAT-Z drum mode (drum-mode.md D.2, ui_drum.c): SEL toggles it back to the page it left, OCT+ / OCT- its pages, the
+ * knobs, the keys, HOME leaves; every page draws */
+static int test_drum_mode(void)
+{
+    int bad = 0, ok;
+    uint32_t pg;
+    ui_power_on();
+    sel_drums = 1;
+    go_title("FILTER"); frame();
+    pg = ui.page;
+    press(B_SCL); frame();
+    ok = drm.on && drum_view() && drm.page == 0u && song.grid == 4u;
+    press(B_SCL); frame();
+    bad += check("drums: SEL opens drum mode (MAP, the keys its own), SEL again: the page it left", ok && !drm.on &&
+                 ui.page == pg && !ui.home);
+    press(B_SCL); frame();
+    press(B_OCTUP); frame();
+    ok = drm.page == 1u;
+    press(B_OCTUP); frame();
+    ok &= drm.page == 2u;
+    press(B_OCTUP); frame();
+    ok &= drm.page == 0u && song.octave == 0;
+    press(B_OCTUP); frame();
+    press(B_OCTDN); frame();
+    ok &= drm.page == 0u && drm.on;
+    press(B_OCTDN); frame();
+    bad += check("drums: OCT+ MAP -> SOUND -> PATTERN -> MAP, OCT- back, OCT- on MAP leaves; no octave", ok && !drm.on &&
+                 song.octave == 0);
+    /* MAP */
+    press(B_SCL); frame();
+    drm.dens[0] = drm.dens[1] = drm.dens[2] = drm.dens[3] = 0;
+    drm.x = 3; drm.y = 12;
+    turn(EN_K1, 3);
+    turn(EN_K3, 2);
+    turn(EN_PRESET, 1);
+    turn(EN_ALGO, 1);
+    frame();
+    bad += check("drums MAP: KNOB 1 / 3 the KICK / HAT densities (from 0), PRESETS X +1, ALGORITHM up the map (Y)",
+                 drm.dens[0] > 0u && drm.dens[2] > 0u && !drm.dens[1] && drm.x == 4u && drm.y == 11u);
+    /* SOUND */
+    press(B_OCTUP); frame();
+    drm.row = 0;
+    turn(EN_ALGO, 1);
+    {
+        uint8_t v = drum_knob[DR_SUB][DK_C];
+        turn(EN_K3, 2);
+        frame();
+        bad += check("drums SOUND: ALGORITHM the drum (SUB), KNOB 3 its DECAY", drm.row == DR_SUB && drum_knob[DR_SUB][DK_C] > v);
+    }
+    /* PATTERN */
+    press(B_OCTUP); frame();
+    drum_style = 0;
+    song.playing = 0;
+    turn(EN_PRESET, 1);
+    turn(EN_K1, -1);
+    turn(EN_K3, 3);
+    frame();
+    bad += check("drums PATTERN: PRESETS the style at once while stopped (ACID), KNOB 1 CYCLE down, KNOB 3 SHUFFLE up",
+                 drum_style == 1u && drm.cycle == 2u && drm.shuffle > 54u);
+    drum_style = 0;
+    drm.cycle = 4;
+    drm.shuffle = 54;
+    /* the keys */
+    press(B_OCTUP); frame();
+    fm1_in.notes = 0;                                   /* (no key left down by an earlier check) */
+    keyboard_block();
+    drm.hits = 0;
+    key_down(white(0)); key_up(white(0));
+    key_down(white(2)); key_up(white(2));
+    ok = (drm.hits & (1u << DR_KICK)) && (drm.hits & (1u << DR_SNARE)) && !trk[0].v[0].active;
+    key_down(black(2)); frame(); key_up(black(2)); frame();
+    key_down(black(8)); frame(); key_up(black(8)); frame();
+    ok &= drm.lock[2] && drm.lxy[2][0] == drm.x && drm.mute[1];
+    bad += check("drums keys: white 1 / 3 play KICK / SNARE (no synth note); black 3 locks HAT, black 9 mutes SNARE", ok);
+    drm.lock[2] = 0; drm.mute[1] = 0;
+    /* every page draws; HOME leaves */
+    for (ok = 1, pg = 0; pg < 3u; pg++) {
+        drm.page = (uint8_t)pg;
+        ui.force = 1;
+        frame();
+        ok &= drum_view();
+    }
+    press(B_HOME); frame();
+    bad += check("drums: MAP SOUND PATTERN draw; HOME leaves drum mode for HOME", ok && !drm.on && ui.home);
+    drm.dens[0] = drm.dens[1] = drm.dens[2] = drm.dens[3] = 0;
+    sel_drums = 0;
+    return bad;
+}
+
 /* the plan 2026-12-03 Phase 4: BARS (ui.c ui_bars, bars_fit; the PATTERN layer's KNOB 1) */
 static int test_bars(void)
 {
@@ -8828,6 +8920,7 @@ int main(void)
     bad += test_oct_tempo();
     bad += test_glitch_amount_text();
     bad += test_bars();
+    bad += test_drum_mode();
 
     printf(bad ? "ui: %d FAILED\n" : "ui: all passed\n", bad);
     return bad ? 1 : 0;

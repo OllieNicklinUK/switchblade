@@ -13,6 +13,8 @@ static void draw_menu(void);
 static int name_on(void);                              /* NAME (ui_name.c) */
 static uint64_t lock_held(void);                       /* parameter locks: the steps held on STEP (ui_input.c) */
 static void name_draw(void);
+static int drum_view(void);                             /* (ui_drum.c, included by ui_input.c: BEAT-Z drum mode) */
+static void draw_drum(void);
 #include "ui_led.c"                                    /* 7-segment LED readouts: the BPM, EDIT, HOME */
 #include "ui_ctl.c"                                    /* the machines' controls: discs, arcs, bevels, brushed silver, wood */
 #include "ui_trim.c"                                   /* MACHINE mode: the machines' trim (header, HOME, EDIT) */
@@ -1469,6 +1471,20 @@ static void ui_draw_page(uint32_t counting)
         draw_frame();
     felucca_dbg.stage = 3;
     draw_head();
+    if (drum_view()) {                                 /* BEAT-Z drum mode (ui_drum.c): under the header, its own */
+        draw_drum();
+        if (ui.msg_t && !--ui.msg_t && ui.msg2[0]) {
+            str_cpy(ui.msg, ui.msg2, sizeof ui.msg);
+            ui.msg2[0] = 0;
+            ui.msg_t = 60;
+        }
+        if (ui.bpm_t)
+            ui.bpm_t--;
+        if (ui.hot_t)
+            ui.hot_t--;
+        ui.force = 0;
+        return;
+    }
     if (global_view()) {                               /* GLOBAL: the whole screen its own (ui_global.c) */
         draw_global();
         if (ui.msg_t && !--ui.msg_t && ui.msg2[0]) {

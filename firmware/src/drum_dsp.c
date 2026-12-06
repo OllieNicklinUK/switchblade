@@ -160,6 +160,9 @@ static __attribute__((noinline)) void drum_trig(uint32_t d, uint32_t kind)
     drum_v_t *v = &dv[d % DR_N];
     int acc = kind == 3u;
     float g = kind == 1u ? (float)kn[DK_D] * (1.1f / 127.0f) : acc ? 1.3f : 0.72f, f, dec;
+#ifdef DRUM_TRIG_HOOK
+    DRUM_TRIG_HOOK(d, kind);                    /* (tests/drum_test.c: each hit) */
+#endif
     if (kind == 1u && !kn[DK_D])
         return;                                 /* (a mirror at LEVEL 0: off) */
     if (d == DR_HAT || d == DR_OHAT) {          /* the hat bank */
@@ -385,7 +388,7 @@ static __attribute__((noinline)) int drum_hats(float *o, uint32_t n)
 
 /* the lanes' drive: gain 1 .. 10 into tanh, make-up 1.25 / g^0.55 (the prototype's laneIn[].i / .o), then the bus into
  * the mix (Q15-ish, the parts' scale: DRUM_Q at full) */
-#define DRUM_Q 12000.0f
+#define DRUM_Q 28000.0f                         /* (D.1: the drums at their kits peak ~12.7 k, the parts ~16 k at LEVEL 100) */
 static __attribute__((noinline)) void drum_render(int32_t *ml, int32_t *mr, uint32_t n)
 {
     uint32_t d, i, l, lanes = 0;
