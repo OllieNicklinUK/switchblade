@@ -7,7 +7,6 @@
   "color": "#2b8ffc",
   "play": "https://ollienicklin.com/switchblade/play/",
   "cheat": "https://ollienicklin.com/switchblade/controls/",
-  "sounds": "FILL IN: see the release plan, section 2.4",
-  "video": "FILL IN: the 60-second demo, or delete this line",
-  "verify": "FILL IN: the hub-... code from the hub's email, after the first submit"
+  "sounds": "own; factory presets converted from Roland JP-8000, Sequential Prophet-5/10, Casio CZ-230S and KR-106 factory sounds, with attribution",
+  "verify": "hub-257e1eb2"
 }
