@@ -3,7 +3,44 @@
 Firmware for the M-VAVE / Hügelton FM-1. Package `switchblade-2.0.fwsc`, identity FM-1_9420, version `v2.0`.
 Install it with the web installer (Chrome or Edge) as before.
 
-## New since v0.3
+This is the 2.0 build of 2026-12-09. It replaces the first 2.0 build (2026-12-01) under the same name and identity, and
+adds everything below "New in this build".
+
+## New in this build
+
+### BEAT-Z: a drum machine on SEL
+
+- Tap **SEL** to open drum mode and again to leave it; the four parts keep playing. OCT+ / OCT- move between MAP, SOUND
+  and PATTERN.
+- Eight drums: kick, sub, snare, clap, hat, open hat, perc and cowbell. The PERC lane can also play a rim or three toms
+  modelled on the TR-909.
+- **MAP:** KNOB 1-4 set how busy the kick, snare, hat and perc lanes are (all start at 0). PRESETS and ALGORITHM move
+  across the map; each place is a different beat in the same style.
+- **PATTERN:** eight styles, 4X4 STYLE 1-2, BREAKS 1-4 and IDM STYLE 1-2 (a new style starts at the next bar), and
+  CYCLE, FILL, SHUFFLE and CHAOS.
+- **SOUND:** four controls per drum.
+- Keys: the white keys play the drums; the black keys lock a lane, jump somewhere random, randomise the densities,
+  fill now and mute a lane.
+- Drum settings are not yet saved with projects or scenes.
+
+### Sound
+
+- **CUT glides.** Turning the cutoff knob now sweeps smoothly on every machine instead of stepping (WAVE, JUNO and
+  CZ-Z were the most audible).
+
+### Playing
+
+- **Tempo on every screen:** hold OCT+ and turn KNOB 1.
+- **BARS:** each scene's parts run 1 to 4 bars (the PATTERN layer's KNOB 1).
+- **GLITCH** follows the sequencer's grid, one pattern a bar; its AMOUNT goes both ways from the middle.
+- **MIDI in time:** incoming notes and clock are played in the audio block they arrive in. Timing jitter drops from
+  about 3 ms to under 1 ms.
+- **Clearing scenes:** on GLOBAL, hold GLO + OCT- for a second to empty the highlighted slot; MENU > SYSTEM > CLEAR
+  SCENES empties all 16 (OCT+, then OCT+ again).
+- Factory preset names now fit the HOME screen's large type (at most 10 characters).
+
+
+## New since v0.3 (in both 2.0 builds)
 
 ### PRO-5: a Prophet-5 replaces GW-Z
 

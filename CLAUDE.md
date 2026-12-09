@@ -17,6 +17,15 @@ Read `docs/V2_BASELINE.md` (the change log, newest at the end) before changing a
 - What it holds over v0.3: PRO-5 (Melodee's Prophet-5) in GW-Z's place (plan `D:\Switchblade\2026-11-29-pro5-engine.md`,
   done: 5 voices, 50 of Sequential's programs), GLOBAL G.4–G.6 and the rev 7 controls, JUNO's renderer in SRAM,
   faster knobs (wide values 3 steps per 2 detents: `ui_input.c wide_steps`), PRO-5 in pink.
+- **Rebuilt 2026-12-09** (the user: release the current firmware as 2.0): commit 658b358, still identity FM-1_9420 and
+  `v2.0`, now with everything from the 2.1 test builds (OCT+ + KNOB 1 tempo, GLITCH, BARS, MIDI timing, BEAT-Z with the
+  renamed styles, CUT's glide, clearing scenes). `build/release-2.0/` (the 2026-12-01 build kept as
+  `build/release-2.0-2026-12-01/`); the upload folder `D:\Switchblade\Switchblade-2.0-release` (website + firmware).
+  Tag `v2.0` moved to the release's docs commit (firmware identical to 658b358; the 2026-12-01 commit is tag
+  `v2.0-2026-12-01`, local). Pushed to GitHub with `main` fast-forwarded to `v2-rackui`; the GitHub release is the user's.
+- **The Firmware Hub** (thefirmwarehub.com): **not submitted** (the user, 2026-12-09). The hub refuses other companies'
+  factory banks (JP-Z's Roland, CZ-Z's Casio, PRO-5's Sequential, JUNO's KR-106 presets); the user keeps them. Its
+  other requirements were met or easy: identity FM-1_9420 free in its catalogue, the loader in the package, GPL.
 - The previous release v0.3 (tag `v0.3`, FM-1_9403) held the rack UI, scenes G.1–G.3, the JP-Z bank.
 ## Branches and trees
 
