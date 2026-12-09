@@ -15,7 +15,10 @@
  *              screen; every density starts at 0 (silent until a MAP knob is turned: the user's choice). */
 
 #define DRL_N 4
-static const char *const DRS_NAME[DR_STYLES] = {"TEKNO", "ACID", "BREAKS", "ELECTRO", "DUB", "RAVE", "TRAP", "JUNGLE"};
+/* the styles' names (the user, 2026-12-09; the prototype's TEKNO ACID BREAKS ELECTRO DUB RAVE TRAP JUNGLE, in that order, which
+ * the tables and kits below still name): at most 68 px in AF_S (ui_drum.c drd_side's 80 px column, PATTERN's 112 px boxes) */
+static const char *const DRS_NAME[DR_STYLES] = {"4X4 STYLE 1", "4X4 STYLE 2", "BREAKS 1", "BREAKS 2", "BREAKS 3", "BREAKS 4",
+                                                "IDM STYLE 1", "IDM STYLE 2"};
 /* the step weights (the prototype's STY[].p, 0..9, step 1 first): [style][lane][straight / syncopated] */
 static const char DRS_W[DR_STYLES][DRL_N][2][17] = {
     {{"9102910291029102", "9027806280387068"}, {"1000920110009201", "1030902413029045"},

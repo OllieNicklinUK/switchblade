@@ -286,7 +286,7 @@ static void drd_side(void)                              /* 80 x 160 at (160, 80)
     cv_text(6, 4, &AF_S, DRS_NAME[drum_style % DR_STYLES], c[0]);
     if (drm.pend_style < DR_STYLES) {                   /* (the next bar's) */
         cv_text(6, 20, &AF_DS, "NEXT", RGB(160, 150, 156));
-        cv_text(32, 20, &AF_DS, DRS_NAME[drm.pend_style], DRS_COL[drm.pend_style][0]);
+        cv_text(29, 20, &AF_DS, DRS_NAME[drm.pend_style], DRS_COL[drm.pend_style][0]);   /* (29: a name of 49 px still fits) */
     }
     str_cpy(b, "X ", 4);
     fmt_int(b + 2, drm.x + 1);
@@ -354,7 +354,7 @@ static void drd_pattern(void)                           /* the styles (2 x 4), t
                     cv_frame(x, y, 112, 23, pend ? c : ux_mix(c, DR_BG, 60));
                 cv_text(x + 8, y + 4, &AF_S, DRS_NAME[s], cur ? RGB(8, 8, 8) : c);
                 if (pend)
-                    cv_text(x + 70, y + 4, &AF_S, "NEXT", c);
+                    cv_text(x + 89, y + 4, &AF_DS, "NEXT", c);   /* (at the box's right: clear of a 68 px name) */
             }
         else {
             static const char *const L[4] = {"CYCLE", "FILL", "SHUFFLE", "CHAOS"};
