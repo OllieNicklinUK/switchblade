@@ -410,9 +410,12 @@ static void test_v2_parts(void)
  * 4f6e5c2300649526 c119b16700c137c2 (Task 4.5) */
 /* (re-recorded again the same day: WAVE +4 dB after the clipper, VOID_POST; before it 67dcdd12766dd0d6 4a9bcf43ed0f6d71 ece1394f744cddfb
  * 94b33c081a22e1b0 9d9bf361e21afed6 9e74bfe4ef5a3cec 8396582a14330244) */
-static const uint64_t SCEN_HASH[7] = {0x5568f49390689a12ull, 0x65480021a7602fa5ull, 0x3a9030955ad7efb7ull, 0x66cdede8989ad41bull,
-                                      0x7d2ec287852cd1e9ull, 0x790a01b7202bd724ull,
-                                      0x8ce2c16c9add4740ull};   /* LP24 BP HP LP12 HP24 NOTCH, VOWEL */
+/* (re-recorded 2026-12-09: CUT's glide, voice.c track_render, smooths the swept scenarios' CUT steps of 4 a block; the held ones
+ * are bit for bit as before, checked against the tree before it. Before: 5568f49390689a12 65480021a7602fa5 3a9030955ad7efb7
+ * 66cdede8989ad41b 7d2ec287852cd1e9 790a01b7202bd724 8ce2c16c9add4740) */
+static const uint64_t SCEN_HASH[7] = {0xd8705f0be48450d6ull, 0x3d86e8ba09fefd9dull, 0x4128a68fc613f9f3ull, 0x7218f9047836b76full,
+                                      0x707e42d545f882a9ull, 0x748ae1c7cfd3c994ull,
+                                      0xcdc7fda66e4cfee0ull};   /* LP24 BP HP LP12 HP24 NOTCH, VOWEL */
 static uint64_t scen_hash(uint32_t ft)
 {
     static const uint8_t TB[3] = {1, 2, 3}, N[4] = {36, 43, 60, 84}, CUT[4] = {0, 1, 64, 127}, RES[3] = {0, 64, 127};

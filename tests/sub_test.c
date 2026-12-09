@@ -40,7 +40,7 @@ static uint64_t instr_now(void)
     return 0;
 }
 #define ALIAS_PIN (-45.4)               /* the saw's inharmonic power below 20 kHz at 1.76 kHz (measured 2026-10-21, +1 dB allowed) */
-#define COST_PIN 352.0                  /* host instructions a sample a voice, voice.c included (the dearest: LP24, both oscillators, sub, noise; the module's envelopes and LFO: measured 320 + 10 %; the 303 313, JUNO 297) */
+#define COST_PIN 354.0                  /* host instructions a sample a voice, voice.c included (the dearest: LP24, both oscillators, sub, noise; the module's envelopes and LFO: measured 320 + 10 %; the 303 313, JUNO 297; 352 -> 354 2026-12-09: CUT's glide, ~20 a 32-sample block, measured 353) */
 
 /* a SUB track (preset pi) with the given EDIT values, SUS 127, POLY */
 static track_t *sub_track(uint32_t pi)

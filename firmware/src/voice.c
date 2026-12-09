@@ -723,6 +723,22 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             pe_new[i] = t->p[P_E0 + i];
             t->p[P_E0 + i] = t->pe_old[i];
         }
+    {   /* CUT's glide (t->cut_glide, 2026-12-09): voice.c adds it to every voice's m->cutoff, so an engine reading
+         * (P_E4 << 8) + m->cutoff glides; WAVE takes it out and reads its own knob law at the fractional knob. A knob step (1 .. 8 at a turn, ~1.3 semitones a detent) would land in one block,
+         * audible as a stair through a resonant filter. The smoothed CUT follows it by 1/16 of the distance a 32-frame block
+         * (~12 ms, settled in ~45 ms), in Q8. It snaps on a part that was silent, on another engine or preset, in the cross-fade */
+        int32_t tg = clamp(p[P_E4], 0, 127) << 8, d, st;
+        if (fade || t->cut_eng != (t->engine | 0x80u) || t->cut_pre != t->preset)
+            t->cut_q8 = tg;
+        t->cut_eng = t->engine;   /* (bit 7 set after the voices, if one sounded) */
+        t->cut_pre = t->preset;
+        d = tg - t->cut_q8;
+        st = (d * (int32_t)n) / 512;
+        if (st > -8 && st < 8)
+            st = d > 8 ? 8 : d < -8 ? -8 : d;
+        t->cut_q8 += st;
+        t->cut_glide = t->cut_q8 - tg;
+    }
     track_lfo_tick(t);
     esync_coef(t);                                      /* this block's envelope steps for env_tick (ENV SYNC) */
     own = trk_ownenv(t);
@@ -772,7 +788,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         m.fine = v->fine + tune_fine + bend_fine;
         if (v->fine + tune_fine + bend_fine)             /* residual below 1/16 semitone */
             m.inc += (uint32_t)((int32_t)(m.inc >> 12) * (v->fine + tune_fine + bend_fine));
-        m.cutoff = ((lfo * p[P_LD_FLT]) >> 7) + ((m.envq15 * p[P_ED_FLT]) >> 7);
+        m.cutoff = ((lfo * p[P_LD_FLT]) >> 7) + ((m.envq15 * p[P_ED_FLT]) >> 7) + t->cut_glide;
         if (v->vel > 110)                               /* accent opens the filter with the env */
             m.cutoff += (m.envq15 * 24) >> 7;
         m.shape = (64 << 8) + ((lfo * p[P_LD_SHP]) >> 7) + ((m.envq15 * p[P_ED_SHP]) >> 7);
@@ -797,5 +813,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             t->p[P_E0 + i] = pe_new[i];
         t->xf--;
     }
+    if (nr)
+        t->cut_eng |= 0x80u;
     return nr;
 }

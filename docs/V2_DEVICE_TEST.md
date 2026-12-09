@@ -238,3 +238,10 @@ Install `build/2.1-test5-site`. The drums are silent until you turn them up; not
 - [ ] Drum mode, white keys 9..12: TOM LO, TOM MID, TOM HI, RIM.
 - [ ] SOUND, the PERC row: PRESETS picks PERC / RIM / TOM LO / MID / HI for the PERC lane; KNOB 1..4 that sound's.
       A tom fill on the PERC lane with the density up.
+
+## 13. Build 2.1-test8 (CUT's glide)
+
+- [ ] WAVE, JUNO, CZ-Z: sweep CUT slowly with some RES on a held note: a smooth sweep, no stair. JP-Z as before.
+- [ ] A fast twist still arrives quickly (about 50 ms behind the knob), no lag you can feel when playing.
+- [ ] Every machine: CUT turned while nothing plays, then a note: it starts at the new CUT (no sweep in).
+- [ ] Automation of CUT recorded and played back: smooth too.

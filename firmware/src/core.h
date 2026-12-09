@@ -360,7 +360,9 @@ typedef struct track {
     uint8_t tail;                /* blocks to mix after the last voice (the DIST / INSERT tail) */
     uint8_t ins_run;             /* the INSERT still sounds (fx.c track_insert: its wet share above 0) */
     uint8_t cond_loop;           /* 1.5.5 (#209): the loop of its LEN playing (0..COND_LOOPS - 1, seq.c seq_tick) */
-    uint8_t rsv_sz[6];           /* (sizeof(track_t) a multiple of 16: below) */
+    int16_t cut_q8, cut_glide;   /* CUT's glide (voice.c track_render): the smoothed CUT, Q8; it minus CUT, in every m->cutoff */
+    uint8_t cut_eng, cut_pre;    /* .. the engine (bit 7: a voice sounded in the last block) and preset it was for; another, or
+                                  * silence: no glide. These six bytes were the pad rsv_sz (sizeof(track_t) a multiple of 16: below) */
     int16_t armp, aholdp;        /* P_AMODE / P_AHOLD as last seen by the ISR */
     /* engine switch (voice.c engine_block): the old engine's voices fade out, then it switches */
     uint8_t xf_on, xf;           /* fading; blocks of the fade still to render */
@@ -376,7 +378,7 @@ typedef struct track {
 } track_t;
 /* the audio ISR indexes trk[] with a multiply by a small immediate and a shift while the size is a multiple of 16; 1.5's
  * new track parameters (the INSERT, the filter TYPE, ENV SYNC) and state would make it no multiple (the constant
- * loaded first: +3 % on the ISR's static cost, target_budget.py): one pad, rsv_sz, keeps it */
+ * loaded first: +3 % on the ISR's static cost, target_budget.py): one pad, rsv_sz, kept it; its six bytes are now CUT's glide */
 _Static_assert(sizeof(track_t) % 16u == 0, "track_t: a multiple of 16 bytes (a cheap trk[] index on the target)");
 
 typedef struct {

@@ -676,14 +676,20 @@ static void void_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
         b.c1 = (b.c1 * clamp(p[P_FM3_ATK], 1, 127)) >> 6;
     /* the filter: CUT on the plugin's knob law, plus ENV / LFO / matrix (m->cutoff: cutoff steps << 8). With FLT ENV
      * on, ENV DEST FLT's share of m->cutoff (the amp ADSR's) is the filter envelope's instead, the plugin's way */
-    mc = m->cutoff;
+    mc = m->cutoff - t->cut_glide;   /* CUT's glide (voice.c) is taken out: read on the knob law below */
     if (p[P_FM1_LEVEL]) {                              /* V2: env * depth * 4 octaves (VoiceManager.cpp env1Octaves; 63 = depth 1) */
         int32_t e1 = void_env1(c, p, v->gate);
         mc -= (m->envq15 * p[P_ED_FLT]) >> 7;
         mc += (e1 * p[P_ED_FLT] * VOID_FENV_K) >> 15;  /* cutoff steps Q8 (|e1 ED K| < 32767 * 64 * 229 = 4.8e8) */
     }
-    void_flt_set(&b.fl, (uint32_t)p[P_FTYPE] % 7u, clamp((int32_t)VOID_CUT_Q8[cutk] + mc, 0, 127 << 8),
-                 clamp(p[P_E5], 0, 127), clamp(p[P_E7], 0, 127), !cutk && mc <= 0);
+    {   /* the knob law at CUT's glide, a fractional knob: between two knob steps WAVE's law moves up to 4 semitones */
+        int32_t kq = clamp((cutk << 8) + t->cut_glide, 0, 127 << 8), ki = kq >> 8,
+                cq = VOID_CUT_Q8[ki];
+        if (ki < 127)
+            cq += (((int32_t)VOID_CUT_Q8[ki + 1] - cq) * (kq & 255)) >> 8;
+        void_flt_set(&b.fl, (uint32_t)p[P_FTYPE] % 7u, clamp(cq + mc, 0, 127 << 8),
+                     clamp(p[P_E5], 0, 127), clamp(p[P_E7], 0, 127), !kq && mc <= 0);
+    }
     if (VOID_FORCE_SLOW || c->ramp < 32767 || b.fl.close < 32767 || b.o1.kp) {   /* (a WARP is read by the slow loop) */
         void_block_slow(&b, v, c, out, n, m);
     } else if (b.sk | b.nk) {                          /* V2's sub / noise on: the loops with them */
