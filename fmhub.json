@@ -1,0 +1,11 @@
+{
+  "author": "Ollie Nicklin",
+  "what": "A four-part groovebox: eight synth engines (OB-Z, WAVE, NANO, JUNO, JP-Z, CZ-Z, PRO-5, MICRO), any four at once, 400 presets, plus BEAT-Z drums on SEL. Step sequencer with locks and ratchets, 16 scenes with MORPH, 16 live effects on the keys. Saves on newer FM-1s. Built on Felucca.",
+  "kinds": "groove",
+  "image": "switchblade.jpg",
+  "color": "#2b8ffc",
+  "play": "https://ollienicklin.com/switchblade/play/",
+  "cheat": "https://ollienicklin.com/switchblade/controls/",
+  "sounds": "own; factory presets converted from Roland JP-8000, Sequential Prophet-5/10, Casio CZ-230S and KR-106 factory sounds, with attribution",
+  "verify": "hub-257e1eb2"
+}
