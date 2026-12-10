@@ -19,8 +19,8 @@ SELECT is the part's volume. **GLO** opens the performance page: 16 scenes (reca
 live effects on the white keys, mutes and fills on the black keys, scene control on MIDI channel 16. **SEL** opens
 **BEAT-Z**, eight drum voices playing patterns from a map in eight styles, alongside the four parts.
 
-Some factory presets are converted from other instruments' factory sounds, with attribution: Roland JP-8000 patches and
-Alan Marcero's JP-8000 bank (his permission) on JP-Z, the Casio CZ-230S's tones on CZ-Z, Sequential's Prophet-5/10
+Some factory presets are converted from other instruments' factory sounds, with attribution: Roland JP-8000 patches on 
+JP-Z, the Casio CZ-230S's tones on CZ-Z, Sequential's Prophet-5/10
 programs on PRO-5 and the KR-106's Juno presets on JUNO. Details in [CREDITS.md](CREDITS.md) and
 [LICENSING.md](LICENSING.md).
 
